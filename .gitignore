@@ -1,0 +1,41 @@
+# Build output and CMake-generated files
+build/
+build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Qt Creator and IDE-local settings
+.qtcreator/
+*.user
+*.user.*
+.qtc_clangd/
+
+# Generated Qt files and binaries
+*_autogen/
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*.exe
+*.dll
+*.o
+*.obj
+*.a
+
+# Local database configuration and secrets
+.env
+.env.*
+!.env.example
+config/local/
+config/*.local.ini
+oracle-password*
+
+# Operating-system and editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*~
