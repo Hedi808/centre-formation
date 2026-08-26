@@ -21,6 +21,8 @@ qt_add_executable(CentreFormation
     mainwindow.cpp
     mainwindow.h
     mainwindow.ui
+    database/databaseconnection.cpp
+    database/databaseconnection.h
 )
 
 target_link_libraries(CentreFormation
