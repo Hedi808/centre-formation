@@ -23,8 +23,13 @@ qt_add_executable(CentreFormation
     mainwindow.ui
     database/databaseconnection.cpp
     database/databaseconnection.h
+    entities/cours.cpp
+    entities/cours.h
     entities/salle.cpp
     entities/salle.h
+    ui/courspage.cpp
+    ui/courspage.h
+    ui/courspage.ui
     ui/sallespage.cpp
     ui/sallespage.h
     ui/sallespage.ui
