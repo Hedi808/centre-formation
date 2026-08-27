@@ -6,10 +6,6 @@
 
 namespace {
 constexpr auto kDriver = "QOCI";
-constexpr auto kHost = "localhost";
-constexpr auto kServiceName = "FREEPDB1";
-constexpr auto kUserName = "training_center";
-constexpr int kPort = 1521;
 }
 
 QString DatabaseConnection::connectionName()
@@ -66,10 +62,8 @@ bool DatabaseConnection::open(QString *errorMessage)
         return true;
     }
 
-    db.setHostName(QString::fromLatin1(kHost));
-    db.setPort(kPort);
-    db.setDatabaseName(QString::fromLatin1(kServiceName));
-    db.setUserName(QString::fromLatin1(kUserName));
+    db.setDatabaseName(QStringLiteral("localhost:1521/FREEPDB1"));
+    db.setUserName(QStringLiteral("training_center"));
     db.setPassword(password);
 
     if (!db.open()) {
@@ -111,4 +105,3 @@ void DatabaseConnection::close()
         db.close();
     }
 }
-
