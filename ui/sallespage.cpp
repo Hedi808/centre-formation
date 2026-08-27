@@ -1,0 +1,239 @@
+#include "sallespage.h"
+#include "ui_sallespage.h"
+
+#include "entities/salle.h"
+
+#include <QHeaderView>
+#include <QItemSelection>
+#include <QMessageBox>
+#include <QStandardItem>
+#include <QStandardItemModel>
+
+namespace {
+QStandardItem *displayItem(const QVariant &value)
+{
+    auto *item = new QStandardItem;
+    item->setData(value, Qt::DisplayRole);
+    return item;
+}
+}
+
+SallesPage::SallesPage(QWidget *parent)
+    : QWidget(parent)
+    , ui(new Ui::SallesPage)
+    , m_model(new QStandardItemModel(this))
+{
+    ui->setupUi(this);
+
+    ui->typeComboBox->addItem(tr("Salle de classe"), QStringLiteral("CLASSE"));
+    ui->typeComboBox->addItem(tr("Salle informatique"), QStringLiteral("INFORMATIQUE"));
+    ui->typeComboBox->addItem(tr("Laboratoire"), QStringLiteral("LABORATOIRE"));
+    ui->typeComboBox->addItem(tr("Salle de conférence"), QStringLiteral("CONFERENCE"));
+
+    ui->statutComboBox->addItem(tr("Disponible"), QStringLiteral("AVAILABLE"));
+    ui->statutComboBox->addItem(tr("En maintenance"), QStringLiteral("MAINTENANCE"));
+    ui->statutComboBox->addItem(tr("Inactive"), QStringLiteral("INACTIVE"));
+
+    m_model->setColumnCount(7);
+    m_model->setHorizontalHeaderLabels({tr("ID"),
+                                        tr("Nom"),
+                                        tr("Capacité"),
+                                        tr("Type"),
+                                        tr("Étage"),
+                                        tr("Équipement"),
+                                        tr("Statut")});
+    ui->sallesTableView->setModel(m_model);
+    ui->sallesTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    ui->sallesTableView->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+
+    connect(ui->ajouterButton, &QPushButton::clicked, this, &SallesPage::ajouterSalle);
+    connect(ui->modifierButton, &QPushButton::clicked, this, &SallesPage::modifierSalle);
+    connect(ui->supprimerButton, &QPushButton::clicked, this, &SallesPage::supprimerSalle);
+    connect(ui->viderButton, &QPushButton::clicked, this, &SallesPage::viderFormulaire);
+    connect(ui->sallesTableView->selectionModel(),
+            &QItemSelectionModel::selectionChanged,
+            this,
+            &SallesPage::chargerSelection);
+
+    definirEtatSelection(false);
+    actualiserTable();
+}
+
+SallesPage::~SallesPage()
+{
+    delete ui;
+}
+
+void SallesPage::ajouterSalle()
+{
+    const Salle salle(0,
+                      ui->nomLineEdit->text(),
+                      ui->capaciteSpinBox->value(),
+                      ui->typeComboBox->currentData().toString(),
+                      ui->etageSpinBox->value(),
+                      ui->equipementLineEdit->text(),
+                      ui->statutComboBox->currentData().toString());
+
+    QString errorMessage;
+    if (!salle.ajouter(&errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    actualiserTable();
+    viderFormulaire();
+    afficherInformation(tr("La salle a été ajoutée avec succès."));
+}
+
+void SallesPage::modifierSalle()
+{
+    if (m_selectedSalleId <= 0) {
+        afficherErreur(tr("Sélectionnez une salle dans le tableau avant de la modifier."));
+        return;
+    }
+
+    const Salle salle(m_selectedSalleId,
+                      ui->nomLineEdit->text(),
+                      ui->capaciteSpinBox->value(),
+                      ui->typeComboBox->currentData().toString(),
+                      ui->etageSpinBox->value(),
+                      ui->equipementLineEdit->text(),
+                      ui->statutComboBox->currentData().toString());
+
+    QString errorMessage;
+    if (!salle.modifier(&errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    actualiserTable();
+    viderFormulaire();
+    afficherInformation(tr("La salle a été modifiée avec succès."));
+}
+
+void SallesPage::supprimerSalle()
+{
+    if (m_selectedSalleId <= 0) {
+        afficherErreur(tr("Sélectionnez une salle dans le tableau avant de la supprimer."));
+        return;
+    }
+
+    const QString roomName = ui->nomLineEdit->text().trimmed();
+    const QMessageBox::StandardButton answer = QMessageBox::question(
+        this,
+        tr("Confirmer la suppression"),
+        tr("Voulez-vous vraiment supprimer la salle « %1 » ?").arg(roomName),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No);
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+
+    Salle salle;
+    salle.setIdSalle(m_selectedSalleId);
+
+    QString errorMessage;
+    if (!salle.supprimer(&errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    actualiserTable();
+    viderFormulaire();
+    afficherInformation(tr("La salle a été supprimée avec succès."));
+}
+
+void SallesPage::viderFormulaire()
+{
+    m_selectedSalleId = 0;
+    ui->nomLineEdit->clear();
+    ui->capaciteSpinBox->setValue(20);
+    ui->typeComboBox->setCurrentIndex(0);
+    ui->etageSpinBox->setValue(0);
+    ui->equipementLineEdit->clear();
+    ui->statutComboBox->setCurrentIndex(0);
+    ui->sallesTableView->clearSelection();
+    definirEtatSelection(false);
+    ui->nomLineEdit->setFocus();
+}
+
+void SallesPage::chargerSelection(const QItemSelection &selected,
+                                  const QItemSelection &deselected)
+{
+    Q_UNUSED(deselected)
+
+    if (selected.indexes().isEmpty()) {
+        return;
+    }
+
+    const int row = selected.indexes().constFirst().row();
+    m_selectedSalleId = m_model->index(row, 0).data(Qt::DisplayRole).toLongLong();
+    ui->nomLineEdit->setText(m_model->index(row, 1).data().toString());
+    ui->capaciteSpinBox->setValue(m_model->index(row, 2).data().toInt());
+
+    const QString typeSalle = m_model->index(row, 3).data().toString();
+    const int typeIndex = ui->typeComboBox->findData(typeSalle);
+    if (typeIndex >= 0) {
+        ui->typeComboBox->setCurrentIndex(typeIndex);
+    }
+
+    ui->etageSpinBox->setValue(m_model->index(row, 4).data().toInt());
+    ui->equipementLineEdit->setText(m_model->index(row, 5).data().toString());
+
+    const QString statut = m_model->index(row, 6).data().toString();
+    const int statutIndex = ui->statutComboBox->findData(statut);
+    if (statutIndex >= 0) {
+        ui->statutComboBox->setCurrentIndex(statutIndex);
+    }
+
+    definirEtatSelection(true);
+    ui->messageLabel->setText(tr("Salle #%1 sélectionnée.").arg(m_selectedSalleId));
+    ui->messageLabel->setStyleSheet(QStringLiteral("color: #334155;"));
+}
+
+bool SallesPage::actualiserTable()
+{
+    QList<Salle> salles;
+    QString errorMessage;
+    if (!Salle::chargerListe(salles, &errorMessage)) {
+        afficherErreur(errorMessage);
+        return false;
+    }
+
+    m_model->removeRows(0, m_model->rowCount());
+    for (const Salle &salle : salles) {
+        const int row = m_model->rowCount();
+        m_model->insertRow(row);
+        m_model->setItem(row, 0, displayItem(salle.idSalle()));
+        m_model->setItem(row, 1, displayItem(salle.nom()));
+        m_model->setItem(row, 2, displayItem(salle.capacite()));
+        m_model->setItem(row, 3, displayItem(salle.typeSalle()));
+        m_model->setItem(row, 4, displayItem(salle.etage()));
+        m_model->setItem(row, 5, displayItem(salle.equipement()));
+        m_model->setItem(row, 6, displayItem(salle.statut()));
+    }
+
+    ui->messageLabel->setText(tr("%n salle(s) chargée(s) depuis Oracle.", nullptr, salles.size()));
+    ui->messageLabel->setStyleSheet(QStringLiteral("color: #334155;"));
+    return true;
+}
+
+void SallesPage::afficherErreur(const QString &message)
+{
+    ui->messageLabel->setText(message);
+    ui->messageLabel->setStyleSheet(QStringLiteral("color: #b91c1c; font-weight: 600;"));
+    QMessageBox::warning(this, tr("Gestion des salles"), message);
+}
+
+void SallesPage::afficherInformation(const QString &message)
+{
+    ui->messageLabel->setText(message);
+    ui->messageLabel->setStyleSheet(QStringLiteral("color: #15803d; font-weight: 600;"));
+}
+
+void SallesPage::definirEtatSelection(bool selected)
+{
+    ui->modifierButton->setEnabled(selected);
+    ui->supprimerButton->setEnabled(selected);
+}
+

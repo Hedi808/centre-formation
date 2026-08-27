@@ -23,6 +23,16 @@ qt_add_executable(CentreFormation
     mainwindow.ui
     database/databaseconnection.cpp
     database/databaseconnection.h
+    entities/salle.cpp
+    entities/salle.h
+    ui/sallespage.cpp
+    ui/sallespage.h
+    ui/sallespage.ui
+)
+
+target_include_directories(CentreFormation
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 target_link_libraries(CentreFormation

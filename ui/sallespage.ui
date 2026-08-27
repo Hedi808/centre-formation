@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SallesPage</class>
+ <widget class="QWidget" name="SallesPage">
+  <property name="minimumSize">
+   <size>
+    <width>950</width>
+    <height>650</height>
+   </size>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#SallesPage { background: #f8fafc; }
+QGroupBox { background: white; border: 1px solid #dbe3ec; border-radius: 8px; margin-top: 12px; padding-top: 10px; font-weight: 600; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; }
+QLineEdit, QSpinBox, QComboBox { min-height: 30px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 7px; background: white; }
+QPushButton { min-height: 34px; padding: 0 14px; border-radius: 5px; background: #e2e8f0; }
+QPushButton#ajouterButton { color: white; background: #2563eb; }
+QPushButton#modifierButton { color: white; background: #0f766e; }
+QPushButton#supprimerButton { color: white; background: #b91c1c; }
+QPushButton:disabled { color: #94a3b8; background: #e2e8f0; }
+QTableView { background: white; alternate-background-color: #f1f5f9; border: 1px solid #dbe3ec; gridline-color: #e2e8f0; selection-background-color: #bfdbfe; selection-color: #0f172a; }
+QHeaderView::section { background: #e2e8f0; padding: 7px; border: 0; border-right: 1px solid #cbd5e1; font-weight: 600; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>22</number>
+   </property>
+   <property name="topMargin">
+    <number>18</number>
+   </property>
+   <property name="rightMargin">
+    <number>22</number>
+   </property>
+   <property name="bottomMargin">
+    <number>18</number>
+   </property>
+   <property name="spacing">
+    <number>14</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="titleLabel">
+     <property name="font">
+      <font>
+       <pointsize>20</pointsize>
+       <bold>true</bold>
+      </font>
+     </property>
+     <property name="text">
+      <string>Gestion des salles</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="subtitleLabel">
+     <property name="styleSheet">
+      <string notr="true">color: #64748b;</string>
+     </property>
+     <property name="text">
+      <string>Ajoutez une salle ou sélectionnez une ligne pour la modifier ou la supprimer.</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="formGroupBox">
+     <property name="title">
+      <string>Informations de la salle</string>
+     </property>
+     <layout class="QGridLayout" name="formLayout">
+      <property name="horizontalSpacing">
+       <number>12</number>
+      </property>
+      <property name="verticalSpacing">
+       <number>10</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="nomLabel">
+        <property name="text">
+         <string>Nom *</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="nomLineEdit">
+        <property name="maxLength">
+         <number>80</number>
+        </property>
+        <property name="placeholderText">
+         <string>Exemple : D204</string>
+        </property>
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QLabel" name="capaciteLabel">
+        <property name="text">
+         <string>Capacité *</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="3">
+       <widget class="QSpinBox" name="capaciteSpinBox">
+        <property name="minimum">
+         <number>1</number>
+        </property>
+        <property name="maximum">
+         <number>9999</number>
+        </property>
+        <property name="value">
+         <number>20</number>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="4">
+       <widget class="QLabel" name="typeLabel">
+        <property name="text">
+         <string>Type *</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="5">
+       <widget class="QComboBox" name="typeComboBox"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="etageLabel">
+        <property name="text">
+         <string>Étage *</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QSpinBox" name="etageSpinBox">
+        <property name="minimum">
+         <number>-2</number>
+        </property>
+        <property name="maximum">
+         <number>20</number>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="2">
+       <widget class="QLabel" name="statutLabel">
+        <property name="text">
+         <string>Statut *</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="3">
+       <widget class="QComboBox" name="statutComboBox"/>
+      </item>
+      <item row="1" column="4">
+       <widget class="QLabel" name="equipementLabel">
+        <property name="text">
+         <string>Équipement</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="5">
+       <widget class="QLineEdit" name="equipementLineEdit">
+        <property name="maxLength">
+         <number>500</number>
+        </property>
+        <property name="placeholderText">
+         <string>Projecteur, postes, tableau…</string>
+        </property>
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="6">
+       <layout class="QHBoxLayout" name="buttonsLayout">
+        <item>
+         <spacer name="buttonsSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="viderButton">
+          <property name="text">
+           <string>Vider</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="ajouterButton">
+          <property name="text">
+           <string>Ajouter</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="modifierButton">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="text">
+           <string>Modifier</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="supprimerButton">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="text">
+           <string>Supprimer</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="tableTitleLabel">
+     <property name="font">
+      <font>
+       <pointsize>12</pointsize>
+       <bold>true</bold>
+      </font>
+     </property>
+     <property name="text">
+      <string>Liste des salles</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTableView" name="sallesTableView">
+     <property name="alternatingRowColors">
+      <bool>true</bool>
+     </property>
+     <property name="editTriggers">
+      <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
+     </property>
+     <property name="selectionBehavior">
+      <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+     </property>
+     <property name="showGrid">
+      <bool>true</bool>
+     </property>
+     <property name="sortingEnabled">
+      <bool>false</bool>
+     </property>
+     <attribute name="horizontalHeaderStretchLastSection">
+      <bool>false</bool>
+     </attribute>
+     <attribute name="verticalHeaderVisible">
+      <bool>false</bool>
+     </attribute>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="messageLabel">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>24</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>Chargement des salles…</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
+
