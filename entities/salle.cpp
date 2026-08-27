@@ -49,6 +49,34 @@ QString friendlyDatabaseError(const QSqlError &error, const QString &operation)
 
     return QStringLiteral("L'opération Oracle « %1 » a échoué.").arg(operation);
 }
+
+QString salleSortColumn(Salle::CritereTri critere)
+{
+    switch (critere) {
+    case Salle::CritereTri::IdSalle:
+        return QStringLiteral("ID_SALLE");
+    case Salle::CritereTri::Nom:
+        return QStringLiteral("NOM");
+    case Salle::CritereTri::Capacite:
+        return QStringLiteral("CAPACITE");
+    case Salle::CritereTri::Etage:
+        return QStringLiteral("ETAGE");
+    }
+
+    return {};
+}
+
+QString salleSortDirection(Salle::OrdreTri ordre)
+{
+    switch (ordre) {
+    case Salle::OrdreTri::Croissant:
+        return QStringLiteral("ASC");
+    case Salle::OrdreTri::Decroissant:
+        return QStringLiteral("DESC");
+    }
+
+    return {};
+}
 }
 
 Salle::Salle(qint64 idSalle,
@@ -298,22 +326,86 @@ bool Salle::supprimer(QString *errorMessage) const
 
 bool Salle::chargerListe(QList<Salle> &salles, QString *errorMessage)
 {
+    return rechercher(salles,
+                      Recherche{},
+                      CritereTri::IdSalle,
+                      OrdreTri::Croissant,
+                      errorMessage);
+}
+
+bool Salle::rechercher(QList<Salle> &salles,
+                       const Recherche &recherche,
+                       CritereTri critereTri,
+                       OrdreTri ordreTri,
+                       QString *errorMessage)
+{
     salles.clear();
     setErrorMessage(errorMessage, {});
     if (!sharedConnectionIsReady(errorMessage)) {
         return false;
     }
 
+    const QString sortColumn = salleSortColumn(critereTri);
+    const QString sortDirection = salleSortDirection(ordreTri);
+    if (sortColumn.isEmpty() || sortDirection.isEmpty()) {
+        setErrorMessage(errorMessage, QStringLiteral("Le critère de tri des salles est invalide."));
+        return false;
+    }
+    if (recherche.capaciteMinimale < 0 || recherche.capaciteMinimale > 9999) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("La capacité minimale recherchée est invalide."));
+        return false;
+    }
+    if (!recherche.typeSalle.isEmpty()
+        && !typesAutorises().contains(recherche.typeSalle)) {
+        setErrorMessage(errorMessage, QStringLiteral("Le type de salle recherché est invalide."));
+        return false;
+    }
+    if (!recherche.statut.isEmpty()
+        && !statutsAutorises().contains(recherche.statut)) {
+        setErrorMessage(errorMessage, QStringLiteral("Le statut de salle recherché est invalide."));
+        return false;
+    }
+
+    QString sql = QStringLiteral(
+        "SELECT ID_SALLE, NOM, CAPACITE, TYPE_SALLE, ETAGE, EQUIPEMENT, "
+        "STATUT, CREATED_AT, UPDATED_AT FROM SALLE WHERE 1 = 1");
+    if (!recherche.nom.trimmed().isEmpty()) {
+        sql += QStringLiteral(" AND UPPER(NOM) LIKE '%' || UPPER(:nom) || '%'");
+    }
+    if (!recherche.typeSalle.isEmpty()) {
+        sql += QStringLiteral(" AND TYPE_SALLE = :type_salle");
+    }
+    if (recherche.capaciteMinimale > 0) {
+        sql += QStringLiteral(" AND CAPACITE >= :capacite_minimale");
+    }
+    if (!recherche.statut.isEmpty()) {
+        sql += QStringLiteral(" AND STATUT = :statut");
+    }
+    // Only values selected from the enums above reach this ORDER BY clause.
+    sql += QStringLiteral(" ORDER BY %1 %2, ID_SALLE ASC")
+               .arg(sortColumn, sortDirection);
+
     QSqlQuery query(DatabaseConnection::database());
     query.setForwardOnly(true);
-    if (!query.prepare(QStringLiteral(
-            "SELECT ID_SALLE, NOM, CAPACITE, TYPE_SALLE, ETAGE, EQUIPEMENT, "
-            "STATUT, CREATED_AT, UPDATED_AT FROM SALLE ORDER BY ID_SALLE"))) {
+    if (!query.prepare(sql)) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "afficher"));
         return false;
     }
+    if (!recherche.nom.trimmed().isEmpty()) {
+        query.bindValue(QStringLiteral(":nom"), recherche.nom.trimmed());
+    }
+    if (!recherche.typeSalle.isEmpty()) {
+        query.bindValue(QStringLiteral(":type_salle"), recherche.typeSalle);
+    }
+    if (recherche.capaciteMinimale > 0) {
+        query.bindValue(QStringLiteral(":capacite_minimale"), recherche.capaciteMinimale);
+    }
+    if (!recherche.statut.isEmpty()) {
+        query.bindValue(QStringLiteral(":statut"), recherche.statut);
+    }
     if (!query.exec()) {
-        setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "afficher"));
+        setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "rechercher"));
         return false;
     }
 
@@ -346,4 +438,3 @@ QStringList Salle::statutsAutorises()
             QStringLiteral("MAINTENANCE"),
             QStringLiteral("INACTIVE")};
 }
-

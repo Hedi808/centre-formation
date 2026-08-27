@@ -24,6 +24,7 @@ private slots:
     void supprimerSalle();
     void viderFormulaire();
     void chargerSelection(const QItemSelection &selected, const QItemSelection &deselected);
+    void reinitialiserFiltres();
 
 private:
     bool actualiserTable();
@@ -37,4 +38,3 @@ private:
 };
 
 #endif // SALLESPAGE_H
-

@@ -6,6 +6,7 @@
 #include <QHeaderView>
 #include <QItemSelection>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QStandardItem>
 #include <QStandardItemModel>
 
@@ -34,6 +35,29 @@ SallesPage::SallesPage(QWidget *parent)
     ui->statutComboBox->addItem(tr("En maintenance"), QStringLiteral("MAINTENANCE"));
     ui->statutComboBox->addItem(tr("Inactive"), QStringLiteral("INACTIVE"));
 
+    ui->typeRechercheComboBox->addItem(tr("Tous les types"), QString());
+    ui->typeRechercheComboBox->addItem(tr("Salle de classe"), QStringLiteral("CLASSE"));
+    ui->typeRechercheComboBox->addItem(tr("Salle informatique"),
+                                      QStringLiteral("INFORMATIQUE"));
+    ui->typeRechercheComboBox->addItem(tr("Laboratoire"),
+                                      QStringLiteral("LABORATOIRE"));
+    ui->typeRechercheComboBox->addItem(tr("Salle de conférence"),
+                                      QStringLiteral("CONFERENCE"));
+
+    ui->statutRechercheComboBox->addItem(tr("Tous les statuts"), QString());
+    ui->statutRechercheComboBox->addItem(tr("Disponible"), QStringLiteral("AVAILABLE"));
+    ui->statutRechercheComboBox->addItem(tr("En maintenance"),
+                                        QStringLiteral("MAINTENANCE"));
+    ui->statutRechercheComboBox->addItem(tr("Inactive"), QStringLiteral("INACTIVE"));
+
+    ui->triComboBox->addItem(tr("Nom"), static_cast<int>(Salle::CritereTri::Nom));
+    ui->triComboBox->addItem(tr("Capacité"), static_cast<int>(Salle::CritereTri::Capacite));
+    ui->triComboBox->addItem(tr("Étage"), static_cast<int>(Salle::CritereTri::Etage));
+    ui->ordreTriComboBox->addItem(tr("Croissant"),
+                                 static_cast<int>(Salle::OrdreTri::Croissant));
+    ui->ordreTriComboBox->addItem(tr("Décroissant"),
+                                 static_cast<int>(Salle::OrdreTri::Decroissant));
+
     m_model->setColumnCount(7);
     m_model->setHorizontalHeaderLabels({tr("ID"),
                                         tr("Nom"),
@@ -50,6 +74,34 @@ SallesPage::SallesPage(QWidget *parent)
     connect(ui->modifierButton, &QPushButton::clicked, this, &SallesPage::modifierSalle);
     connect(ui->supprimerButton, &QPushButton::clicked, this, &SallesPage::supprimerSalle);
     connect(ui->viderButton, &QPushButton::clicked, this, &SallesPage::viderFormulaire);
+    connect(ui->reinitialiserFiltresButton,
+            &QPushButton::clicked,
+            this,
+            &SallesPage::reinitialiserFiltres);
+    connect(ui->nomRechercheLineEdit,
+            &QLineEdit::textChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->typeRechercheComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->capaciteRechercheSpinBox,
+            &QSpinBox::valueChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->statutRechercheComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->triComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->ordreTriComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
     connect(ui->sallesTableView->selectionModel(),
             &QItemSelectionModel::selectionChanged,
             this,
@@ -157,6 +209,24 @@ void SallesPage::viderFormulaire()
     ui->nomLineEdit->setFocus();
 }
 
+void SallesPage::reinitialiserFiltres()
+{
+    const QSignalBlocker nameBlocker(ui->nomRechercheLineEdit);
+    const QSignalBlocker typeBlocker(ui->typeRechercheComboBox);
+    const QSignalBlocker capacityBlocker(ui->capaciteRechercheSpinBox);
+    const QSignalBlocker statusBlocker(ui->statutRechercheComboBox);
+    const QSignalBlocker sortBlocker(ui->triComboBox);
+    const QSignalBlocker orderBlocker(ui->ordreTriComboBox);
+
+    ui->nomRechercheLineEdit->clear();
+    ui->typeRechercheComboBox->setCurrentIndex(0);
+    ui->capaciteRechercheSpinBox->setValue(0);
+    ui->statutRechercheComboBox->setCurrentIndex(0);
+    ui->triComboBox->setCurrentIndex(0);
+    ui->ordreTriComboBox->setCurrentIndex(0);
+    actualiserTable();
+}
+
 void SallesPage::chargerSelection(const QItemSelection &selected,
                                   const QItemSelection &deselected)
 {
@@ -193,13 +263,30 @@ void SallesPage::chargerSelection(const QItemSelection &selected,
 
 bool SallesPage::actualiserTable()
 {
+    Salle::Recherche recherche;
+    recherche.nom = ui->nomRechercheLineEdit->text();
+    recherche.typeSalle = ui->typeRechercheComboBox->currentData().toString();
+    recherche.capaciteMinimale = ui->capaciteRechercheSpinBox->value();
+    recherche.statut = ui->statutRechercheComboBox->currentData().toString();
+
+    const auto critereTri = static_cast<Salle::CritereTri>(
+        ui->triComboBox->currentData().toInt());
+    const auto ordreTri = static_cast<Salle::OrdreTri>(
+        ui->ordreTriComboBox->currentData().toInt());
+
     QList<Salle> salles;
     QString errorMessage;
-    if (!Salle::chargerListe(salles, &errorMessage)) {
+    if (!Salle::rechercher(salles,
+                           recherche,
+                           critereTri,
+                           ordreTri,
+                           &errorMessage)) {
         afficherErreur(errorMessage);
         return false;
     }
 
+    m_selectedSalleId = 0;
+    definirEtatSelection(false);
     m_model->removeRows(0, m_model->rowCount());
     for (const Salle &salle : salles) {
         const int row = m_model->rowCount();
@@ -213,7 +300,7 @@ bool SallesPage::actualiserTable()
         m_model->setItem(row, 6, displayItem(salle.statut()));
     }
 
-    ui->messageLabel->setText(tr("%n salle(s) chargée(s) depuis Oracle.", nullptr, salles.size()));
+    ui->messageLabel->setText(tr("%n salle(s) affichée(s).", nullptr, salles.size()));
     ui->messageLabel->setStyleSheet(QStringLiteral("color: #334155;"));
     return true;
 }
@@ -236,4 +323,3 @@ void SallesPage::definirEtatSelection(bool selected)
     ui->modifierButton->setEnabled(selected);
     ui->supprimerButton->setEnabled(selected);
 }
-

@@ -7,6 +7,7 @@
 #include <QHeaderView>
 #include <QItemSelection>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QStandardItem>
 #include <QStandardItemModel>
 #include <QTime>
@@ -30,10 +31,27 @@ CoursPage::CoursPage(QWidget *parent)
     ui->niveauComboBox->addItem(tr("Intermédiaire"), QStringLiteral("INTERMEDIAIRE"));
     ui->niveauComboBox->addItem(tr("Avancé"), QStringLiteral("AVANCE"));
 
+    ui->niveauRechercheComboBox->addItem(tr("Tous les niveaux"), QString());
+    ui->niveauRechercheComboBox->addItem(tr("Débutant"), QStringLiteral("DEBUTANT"));
+    ui->niveauRechercheComboBox->addItem(tr("Intermédiaire"),
+                                         QStringLiteral("INTERMEDIAIRE"));
+    ui->niveauRechercheComboBox->addItem(tr("Avancé"), QStringLiteral("AVANCE"));
+
+    ui->triComboBox->addItem(tr("Titre"), static_cast<int>(Cours::CritereTri::Titre));
+    ui->triComboBox->addItem(tr("Date de début"),
+                            static_cast<int>(Cours::CritereTri::DateDebut));
+    ui->triComboBox->addItem(tr("Nombre de stagiaires"),
+                            static_cast<int>(Cours::CritereTri::NombreStagiaires));
+    ui->ordreTriComboBox->addItem(tr("Croissant"),
+                                 static_cast<int>(Cours::OrdreTri::Croissant));
+    ui->ordreTriComboBox->addItem(tr("Décroissant"),
+                                 static_cast<int>(Cours::OrdreTri::Decroissant));
+
     ui->dateDebutEdit->setDate(QDate::currentDate());
     ui->dateFinEdit->setDate(QDate::currentDate());
     ui->heureDebutEdit->setTime(QTime(9, 0));
     ui->heureFinEdit->setTime(QTime(12, 0));
+    ui->dateRechercheEdit->setDate(QDate::currentDate());
 
     m_model->setColumnCount(10);
     m_model->setHorizontalHeaderLabels({tr("ID"),
@@ -55,6 +73,54 @@ CoursPage::CoursPage(QWidget *parent)
     connect(ui->modifierButton, &QPushButton::clicked, this, &CoursPage::modifierCours);
     connect(ui->supprimerButton, &QPushButton::clicked, this, &CoursPage::supprimerCours);
     connect(ui->viderButton, &QPushButton::clicked, this, &CoursPage::viderFormulaire);
+    connect(ui->sallesAdapteesButton,
+            &QPushButton::clicked,
+            this,
+            &CoursPage::afficherSallesAdaptees);
+    connect(ui->toutesSallesButton,
+            &QPushButton::clicked,
+            this,
+            &CoursPage::actualiserSalles);
+    connect(ui->reinitialiserFiltresButton,
+            &QPushButton::clicked,
+            this,
+            &CoursPage::reinitialiserFiltres);
+    connect(ui->titreRechercheLineEdit,
+            &QLineEdit::textChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->niveauRechercheComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->salleRechercheComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->dateRechercheCheckBox,
+            &QCheckBox::toggled,
+            ui->dateRechercheEdit,
+            &QDateEdit::setEnabled);
+    connect(ui->dateRechercheCheckBox,
+            &QCheckBox::toggled,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->dateRechercheEdit,
+            &QDateEdit::dateChanged,
+            this,
+            [this] {
+                if (ui->dateRechercheCheckBox->isChecked()) {
+                    actualiserTable();
+                }
+            });
+    connect(ui->triComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
+    connect(ui->ordreTriComboBox,
+            &QComboBox::currentIndexChanged,
+            this,
+            [this] { actualiserTable(); });
     connect(ui->coursTableView->selectionModel(),
             &QItemSelectionModel::selectionChanged,
             this,
@@ -73,19 +139,76 @@ CoursPage::~CoursPage()
 void CoursPage::actualiserSalles()
 {
     const qint64 previousSalleId = ui->salleComboBox->currentData().toLongLong();
+    const qint64 previousFilterSalleId =
+        ui->salleRechercheComboBox->currentData().toLongLong();
     QList<Salle> salles;
     QString errorMessage;
     if (!Salle::chargerListe(salles, &errorMessage)) {
         ui->salleComboBox->clear();
+        ui->salleRechercheComboBox->clear();
         ui->ajouterButton->setEnabled(false);
         afficherErreur(errorMessage);
         return;
     }
 
+    const QSignalBlocker salleBlocker(ui->salleComboBox);
+    const QSignalBlocker filterBlocker(ui->salleRechercheComboBox);
+    ui->salleComboBox->clear();
+    ui->salleRechercheComboBox->clear();
+    ui->salleRechercheComboBox->addItem(tr("Toutes les salles"), qint64(0));
+
+    int firstAvailableIndex = -1;
+    for (const Salle &salle : salles) {
+        ui->salleComboBox->addItem(
+            tr("%1 — %2 place(s) — %3")
+                .arg(salle.nom())
+                .arg(salle.capacite())
+                .arg(salle.statut()),
+            salle.idSalle());
+        ui->salleRechercheComboBox->addItem(salle.nom(), salle.idSalle());
+        if (firstAvailableIndex < 0 && salle.statut() == QStringLiteral("AVAILABLE")) {
+            firstAvailableIndex = ui->salleComboBox->count() - 1;
+        }
+    }
+
+    const int previousIndex = ui->salleComboBox->findData(previousSalleId);
+    if (previousIndex >= 0) {
+        ui->salleComboBox->setCurrentIndex(previousIndex);
+    } else if (firstAvailableIndex >= 0) {
+        ui->salleComboBox->setCurrentIndex(firstAvailableIndex);
+    }
+
+    const int previousFilterIndex =
+        ui->salleRechercheComboBox->findData(previousFilterSalleId);
+    if (previousFilterIndex >= 0) {
+        ui->salleRechercheComboBox->setCurrentIndex(previousFilterIndex);
+    }
+
+    ui->ajouterButton->setEnabled(firstAvailableIndex >= 0);
+    if (firstAvailableIndex < 0) {
+        ui->messageLabel->setText(tr("Aucune salle disponible ne peut recevoir un cours."));
+        ui->messageLabel->setStyleSheet(QStringLiteral("color: #b91c1c; font-weight: 600;"));
+    }
+}
+
+void CoursPage::afficherSallesAdaptees()
+{
+    const Cours cours = coursDepuisFormulaire(m_selectedCoursId);
+    QList<Salle> salles;
+    QString errorMessage;
+    if (!cours.chargerSallesAdaptees(salles, &errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    const qint64 previousSalleId = ui->salleComboBox->currentData().toLongLong();
+    const QSignalBlocker blocker(ui->salleComboBox);
     ui->salleComboBox->clear();
     for (const Salle &salle : salles) {
         ui->salleComboBox->addItem(
-            tr("%1 — %2 place(s)").arg(salle.nom()).arg(salle.capacite()),
+            tr("%1 — %2 place(s) — AVAILABLE")
+                .arg(salle.nom())
+                .arg(salle.capacite()),
             salle.idSalle());
     }
 
@@ -96,9 +219,37 @@ void CoursPage::actualiserSalles()
 
     ui->ajouterButton->setEnabled(!salles.isEmpty());
     if (salles.isEmpty()) {
-        ui->messageLabel->setText(tr("Aucune salle n'est disponible dans la base."));
-        ui->messageLabel->setStyleSheet(QStringLiteral("color: #b91c1c; font-weight: 600;"));
+        ui->messageLabel->setText(
+            tr("Aucune salle disponible, assez grande et libre pour ce créneau."));
+        ui->messageLabel->setStyleSheet(
+            QStringLiteral("color: #b45309; font-weight: 600;"));
+        return;
     }
+
+    ui->messageLabel->setText(
+        tr("%n salle(s) adaptée(s) trouvée(s).", nullptr, salles.size()));
+    ui->messageLabel->setStyleSheet(QStringLiteral("color: #15803d; font-weight: 600;"));
+}
+
+void CoursPage::reinitialiserFiltres()
+{
+    const QSignalBlocker titleBlocker(ui->titreRechercheLineEdit);
+    const QSignalBlocker levelBlocker(ui->niveauRechercheComboBox);
+    const QSignalBlocker roomBlocker(ui->salleRechercheComboBox);
+    const QSignalBlocker dateCheckBlocker(ui->dateRechercheCheckBox);
+    const QSignalBlocker dateBlocker(ui->dateRechercheEdit);
+    const QSignalBlocker sortBlocker(ui->triComboBox);
+    const QSignalBlocker orderBlocker(ui->ordreTriComboBox);
+
+    ui->titreRechercheLineEdit->clear();
+    ui->niveauRechercheComboBox->setCurrentIndex(0);
+    ui->salleRechercheComboBox->setCurrentIndex(0);
+    ui->dateRechercheCheckBox->setChecked(false);
+    ui->dateRechercheEdit->setEnabled(false);
+    ui->dateRechercheEdit->setDate(QDate::currentDate());
+    ui->triComboBox->setCurrentIndex(0);
+    ui->ordreTriComboBox->setCurrentIndex(0);
+    actualiserTable();
 }
 
 void CoursPage::ajouterCours()
@@ -177,9 +328,7 @@ void CoursPage::viderFormulaire()
     ui->heureDebutEdit->setTime(QTime(9, 0));
     ui->heureFinEdit->setTime(QTime(12, 0));
     ui->stagiairesSpinBox->setValue(0);
-    if (ui->salleComboBox->count() > 0) {
-        ui->salleComboBox->setCurrentIndex(0);
-    }
+    actualiserSalles();
     ui->coursTableView->clearSelection();
     definirEtatSelection(false);
     ui->titreLineEdit->setFocus();
@@ -245,12 +394,30 @@ Cours CoursPage::coursDepuisFormulaire(qint64 idCours) const
 
 bool CoursPage::actualiserTable()
 {
+    Cours::Recherche recherche;
+    recherche.titre = ui->titreRechercheLineEdit->text();
+    recherche.niveau = ui->niveauRechercheComboBox->currentData().toString();
+    recherche.idSalle = ui->salleRechercheComboBox->currentData().toLongLong();
+    recherche.filtrerParDate = ui->dateRechercheCheckBox->isChecked();
+    recherche.date = ui->dateRechercheEdit->date();
+
+    const auto critereTri = static_cast<Cours::CritereTri>(
+        ui->triComboBox->currentData().toInt());
+    const auto ordreTri = static_cast<Cours::OrdreTri>(
+        ui->ordreTriComboBox->currentData().toInt());
+
     QString errorMessage;
-    if (!Cours::chargerListe(m_cours, &errorMessage)) {
+    if (!Cours::rechercher(m_cours,
+                           recherche,
+                           critereTri,
+                           ordreTri,
+                           &errorMessage)) {
         afficherErreur(errorMessage);
         return false;
     }
 
+    m_selectedCoursId = 0;
+    definirEtatSelection(false);
     m_model->removeRows(0, m_model->rowCount());
     for (const Cours &cours : m_cours) {
         const int row = m_model->rowCount();
@@ -267,7 +434,7 @@ bool CoursPage::actualiserTable()
         m_model->setItem(row, 9, displayItem(cours.description()));
     }
 
-    ui->messageLabel->setText(tr("%n cours chargé(s) depuis Oracle.", nullptr, m_cours.size()));
+    ui->messageLabel->setText(tr("%n cours affiché(s).", nullptr, m_cours.size()));
     ui->messageLabel->setStyleSheet(QStringLiteral("color: #334155;"));
     return true;
 }

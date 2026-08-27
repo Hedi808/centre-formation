@@ -1,6 +1,8 @@
 #ifndef COURS_H
 #define COURS_H
 
+#include "salle.h"
+
 #include <QDate>
 #include <QDateTime>
 #include <QList>
@@ -11,6 +13,29 @@
 class Cours
 {
 public:
+    struct Recherche
+    {
+        QString titre;
+        QString niveau;
+        qint64 idSalle = 0;
+        QDate date;
+        bool filtrerParDate = false;
+    };
+
+    enum class CritereTri
+    {
+        IdCours,
+        Titre,
+        DateDebut,
+        NombreStagiaires
+    };
+
+    enum class OrdreTri
+    {
+        Croissant,
+        Decroissant
+    };
+
     Cours() = default;
     Cours(qint64 idCours,
           const QString &titre,
@@ -58,10 +83,19 @@ public:
     bool supprimer(QString *errorMessage = nullptr) const;
 
     static bool chargerListe(QList<Cours> &cours, QString *errorMessage = nullptr);
+    static bool rechercher(QList<Cours> &cours,
+                           const Recherche &recherche,
+                           CritereTri critereTri,
+                           OrdreTri ordreTri,
+                           QString *errorMessage = nullptr);
+    bool chargerSallesAdaptees(QList<Salle> &salles,
+                               QString *errorMessage = nullptr) const;
     static QStringList niveauxAutorises();
 
 private:
-    bool salleExiste(QString *errorMessage) const;
+    QString planningValidationError() const;
+    bool verifierSalleAffectable(QString *errorMessage) const;
+    bool verifierAbsenceConflit(QString *errorMessage) const;
 
     qint64 m_idCours = 0;
     QString m_titre;

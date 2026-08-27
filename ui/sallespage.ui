@@ -228,6 +228,105 @@ QToolTip { color: #0f172a; background: white; border: 1px solid #cbd5e1; }</stri
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="rechercheGroupBox">
+     <property name="title">
+      <string>Recherche multicritère et tri</string>
+     </property>
+     <layout class="QGridLayout" name="rechercheLayout">
+      <property name="horizontalSpacing">
+       <number>10</number>
+      </property>
+      <property name="verticalSpacing">
+       <number>8</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="nomRechercheLabel">
+        <property name="text">
+         <string>Nom</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="nomRechercheLineEdit">
+        <property name="placeholderText">
+         <string>Contient…</string>
+        </property>
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QLabel" name="typeRechercheLabel">
+        <property name="text">
+         <string>Type</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="3">
+       <widget class="QComboBox" name="typeRechercheComboBox"/>
+      </item>
+      <item row="0" column="4">
+       <widget class="QLabel" name="capaciteRechercheLabel">
+        <property name="text">
+         <string>Capacité min.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="5">
+       <widget class="QSpinBox" name="capaciteRechercheSpinBox">
+        <property name="minimum">
+         <number>0</number>
+        </property>
+        <property name="maximum">
+         <number>9999</number>
+        </property>
+        <property name="specialValueText">
+         <string>Toutes</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="6">
+       <widget class="QLabel" name="statutRechercheLabel">
+        <property name="text">
+         <string>Statut</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="7">
+       <widget class="QComboBox" name="statutRechercheComboBox"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="triLabel">
+        <property name="text">
+         <string>Trier par</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="triComboBox"/>
+      </item>
+      <item row="1" column="2">
+       <widget class="QLabel" name="ordreTriLabel">
+        <property name="text">
+         <string>Ordre</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="3">
+       <widget class="QComboBox" name="ordreTriComboBox"/>
+      </item>
+      <item row="1" column="6" colspan="2">
+       <widget class="QPushButton" name="reinitialiserFiltresButton">
+        <property name="text">
+         <string>Réinitialiser les filtres</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QLabel" name="tableTitleLabel">
      <property name="font">
       <font>

@@ -29,6 +29,8 @@ private slots:
     void supprimerCours();
     void viderFormulaire();
     void chargerSelection(const QItemSelection &selected, const QItemSelection &deselected);
+    void reinitialiserFiltres();
+    void afficherSallesAdaptees();
 
 private:
     Cours coursDepuisFormulaire(qint64 idCours = 0) const;

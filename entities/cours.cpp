@@ -47,6 +47,34 @@ QString friendlyDatabaseError(const QSqlError &error, const QString &operation)
 
     return QStringLiteral("L'opération Oracle « %1 » a échoué.").arg(operation);
 }
+
+QString coursSortColumn(Cours::CritereTri critere)
+{
+    switch (critere) {
+    case Cours::CritereTri::IdCours:
+        return QStringLiteral("C.ID_COURS");
+    case Cours::CritereTri::Titre:
+        return QStringLiteral("C.TITRE");
+    case Cours::CritereTri::DateDebut:
+        return QStringLiteral("C.DATE_DEBUT");
+    case Cours::CritereTri::NombreStagiaires:
+        return QStringLiteral("C.NB_STAGIAIRES");
+    }
+
+    return {};
+}
+
+QString coursSortDirection(Cours::OrdreTri ordre)
+{
+    switch (ordre) {
+    case Cours::OrdreTri::Croissant:
+        return QStringLiteral("ASC");
+    case Cours::OrdreTri::Decroissant:
+        return QStringLiteral("DESC");
+    }
+
+    return {};
+}
 }
 
 Cours::Cours(qint64 idCours,
@@ -210,6 +238,20 @@ QString Cours::validationError() const
     if (!niveauxAutorises().contains(m_niveau)) {
         return QStringLiteral("Le niveau sélectionné est invalide.");
     }
+
+    const QString planningMessage = planningValidationError();
+    if (!planningMessage.isEmpty()) {
+        return planningMessage;
+    }
+    if (m_idSalle <= 0) {
+        return QStringLiteral("Sélectionnez une salle pour le cours.");
+    }
+
+    return {};
+}
+
+QString Cours::planningValidationError() const
+{
     if (!m_dateDebut.isValid() || !m_dateFin.isValid()) {
         return QStringLiteral("Les dates du cours sont invalides.");
     }
@@ -226,9 +268,6 @@ QString Cours::validationError() const
     if (m_nombreStagiaires < 0 || m_nombreStagiaires > 9999) {
         return QStringLiteral("Le nombre de stagiaires doit être compris entre 0 et 9999.");
     }
-    if (m_idSalle <= 0) {
-        return QStringLiteral("Sélectionnez une salle pour le cours.");
-    }
 
     return {};
 }
@@ -241,7 +280,9 @@ bool Cours::ajouter(QString *errorMessage) const
         setErrorMessage(errorMessage, validationMessage);
         return false;
     }
-    if (!sharedConnectionIsReady(errorMessage) || !salleExiste(errorMessage)) {
+    if (!sharedConnectionIsReady(errorMessage)
+        || !verifierSalleAffectable(errorMessage)
+        || !verifierAbsenceConflit(errorMessage)) {
         return false;
     }
 
@@ -287,7 +328,9 @@ bool Cours::modifier(QString *errorMessage) const
         setErrorMessage(errorMessage, validationMessage);
         return false;
     }
-    if (!sharedConnectionIsReady(errorMessage) || !salleExiste(errorMessage)) {
+    if (!sharedConnectionIsReady(errorMessage)
+        || !verifierSalleAffectable(errorMessage)
+        || !verifierAbsenceConflit(errorMessage)) {
         return false;
     }
 
@@ -359,26 +402,91 @@ bool Cours::supprimer(QString *errorMessage) const
 
 bool Cours::chargerListe(QList<Cours> &cours, QString *errorMessage)
 {
+    return rechercher(cours,
+                      Recherche{},
+                      CritereTri::IdCours,
+                      OrdreTri::Croissant,
+                      errorMessage);
+}
+
+bool Cours::rechercher(QList<Cours> &cours,
+                       const Recherche &recherche,
+                       CritereTri critereTri,
+                       OrdreTri ordreTri,
+                       QString *errorMessage)
+{
     cours.clear();
     setErrorMessage(errorMessage, {});
     if (!sharedConnectionIsReady(errorMessage)) {
         return false;
     }
 
+    const QString sortColumn = coursSortColumn(critereTri);
+    const QString sortDirection = coursSortDirection(ordreTri);
+    if (sortColumn.isEmpty() || sortDirection.isEmpty()) {
+        setErrorMessage(errorMessage, QStringLiteral("Le critère de tri des cours est invalide."));
+        return false;
+    }
+    if (!recherche.niveau.isEmpty()
+        && !niveauxAutorises().contains(recherche.niveau)) {
+        setErrorMessage(errorMessage, QStringLiteral("Le niveau de cours recherché est invalide."));
+        return false;
+    }
+    if (recherche.idSalle < 0) {
+        setErrorMessage(errorMessage, QStringLiteral("La salle recherchée est invalide."));
+        return false;
+    }
+    if (recherche.filtrerParDate && !recherche.date.isValid()) {
+        setErrorMessage(errorMessage, QStringLiteral("La date recherchée est invalide."));
+        return false;
+    }
+
+    QString sql = QStringLiteral(
+        "SELECT C.ID_COURS, C.TITRE, C.DESCRIPTION, C.NIVEAU, "
+        "C.DATE_DEBUT, C.DATE_FIN, C.HEURE_DEBUT, C.HEURE_FIN, "
+        "C.NB_STAGIAIRES, C.ID_SALLE, S.NOM AS SALLE_NOM, "
+        "C.CREATED_AT, C.UPDATED_AT "
+        "FROM COURS C JOIN SALLE S ON S.ID_SALLE = C.ID_SALLE "
+        "WHERE 1 = 1");
+    if (!recherche.titre.trimmed().isEmpty()) {
+        sql += QStringLiteral(" AND UPPER(C.TITRE) LIKE '%' || UPPER(:titre) || '%'");
+    }
+    if (!recherche.niveau.isEmpty()) {
+        sql += QStringLiteral(" AND C.NIVEAU = :niveau");
+    }
+    if (recherche.idSalle > 0) {
+        sql += QStringLiteral(" AND C.ID_SALLE = :id_salle");
+    }
+    if (recherche.filtrerParDate) {
+        sql += QStringLiteral(
+            " AND C.DATE_DEBUT <= :date_recherche_debut "
+            "AND C.DATE_FIN >= :date_recherche_fin");
+    }
+    // Only values selected from the enums above reach this ORDER BY clause.
+    sql += QStringLiteral(" ORDER BY %1 %2, C.ID_COURS ASC")
+               .arg(sortColumn, sortDirection);
+
     QSqlQuery query(DatabaseConnection::database());
     query.setForwardOnly(true);
-    if (!query.prepare(QStringLiteral(
-            "SELECT C.ID_COURS, C.TITRE, C.DESCRIPTION, C.NIVEAU, "
-            "C.DATE_DEBUT, C.DATE_FIN, C.HEURE_DEBUT, C.HEURE_FIN, "
-            "C.NB_STAGIAIRES, C.ID_SALLE, S.NOM AS SALLE_NOM, "
-            "C.CREATED_AT, C.UPDATED_AT "
-            "FROM COURS C JOIN SALLE S ON S.ID_SALLE = C.ID_SALLE "
-            "ORDER BY C.ID_COURS"))) {
+    if (!query.prepare(sql)) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "afficher"));
         return false;
     }
+    if (!recherche.titre.trimmed().isEmpty()) {
+        query.bindValue(QStringLiteral(":titre"), recherche.titre.trimmed());
+    }
+    if (!recherche.niveau.isEmpty()) {
+        query.bindValue(QStringLiteral(":niveau"), recherche.niveau);
+    }
+    if (recherche.idSalle > 0) {
+        query.bindValue(QStringLiteral(":id_salle"), recherche.idSalle);
+    }
+    if (recherche.filtrerParDate) {
+        query.bindValue(QStringLiteral(":date_recherche_debut"), recherche.date);
+        query.bindValue(QStringLiteral(":date_recherche_fin"), recherche.date);
+    }
     if (!query.exec()) {
-        setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "afficher"));
+        setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "rechercher"));
         return false;
     }
 
@@ -403,6 +511,77 @@ bool Cours::chargerListe(QList<Cours> &cours, QString *errorMessage)
     return true;
 }
 
+bool Cours::chargerSallesAdaptees(QList<Salle> &salles, QString *errorMessage) const
+{
+    salles.clear();
+    setErrorMessage(errorMessage, {});
+
+    const QString validationMessage = planningValidationError();
+    if (!validationMessage.isEmpty()) {
+        setErrorMessage(errorMessage, validationMessage);
+        return false;
+    }
+    if (!sharedConnectionIsReady(errorMessage)) {
+        return false;
+    }
+
+    QString sql = QStringLiteral(
+        "SELECT S.ID_SALLE, S.NOM, S.CAPACITE, S.TYPE_SALLE, S.ETAGE, "
+        "S.EQUIPEMENT, S.STATUT, S.CREATED_AT, S.UPDATED_AT "
+        "FROM SALLE S "
+        "WHERE S.STATUT = 'AVAILABLE' "
+        "AND S.CAPACITE >= :nb_stagiaires "
+        "AND NOT EXISTS ("
+        "SELECT 1 FROM COURS C "
+        "WHERE C.ID_SALLE = S.ID_SALLE "
+        "AND C.DATE_DEBUT <= :date_fin "
+        "AND C.DATE_FIN >= :date_debut "
+        "AND C.HEURE_DEBUT < :heure_fin "
+        "AND C.HEURE_FIN > :heure_debut");
+    if (m_idCours > 0) {
+        sql += QStringLiteral(" AND C.ID_COURS <> :id_cours");
+    }
+    sql += QStringLiteral(") ORDER BY S.CAPACITE ASC, S.NOM ASC");
+
+    QSqlQuery query(DatabaseConnection::database());
+    query.setForwardOnly(true);
+    if (!query.prepare(sql)) {
+        setErrorMessage(errorMessage,
+                        friendlyDatabaseError(query.lastError(), "chercher les salles adaptées"));
+        return false;
+    }
+    query.bindValue(QStringLiteral(":nb_stagiaires"), m_nombreStagiaires);
+    query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
+    query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
+    query.bindValue(QStringLiteral(":heure_fin"),
+                    m_heureFin.toString(QStringLiteral("HH:mm")));
+    query.bindValue(QStringLiteral(":heure_debut"),
+                    m_heureDebut.toString(QStringLiteral("HH:mm")));
+    if (m_idCours > 0) {
+        query.bindValue(QStringLiteral(":id_cours"), m_idCours);
+    }
+
+    if (!query.exec()) {
+        setErrorMessage(errorMessage,
+                        friendlyDatabaseError(query.lastError(), "chercher les salles adaptées"));
+        return false;
+    }
+
+    while (query.next()) {
+        salles.append(Salle(query.value(QStringLiteral("ID_SALLE")).toLongLong(),
+                            query.value(QStringLiteral("NOM")).toString(),
+                            query.value(QStringLiteral("CAPACITE")).toInt(),
+                            query.value(QStringLiteral("TYPE_SALLE")).toString(),
+                            query.value(QStringLiteral("ETAGE")).toInt(),
+                            query.value(QStringLiteral("EQUIPEMENT")).toString(),
+                            query.value(QStringLiteral("STATUT")).toString(),
+                            query.value(QStringLiteral("CREATED_AT")).toDateTime(),
+                            query.value(QStringLiteral("UPDATED_AT")).toDateTime()));
+    }
+
+    return true;
+}
+
 QStringList Cours::niveauxAutorises()
 {
     return {QStringLiteral("DEBUTANT"),
@@ -410,12 +589,12 @@ QStringList Cours::niveauxAutorises()
             QStringLiteral("AVANCE")};
 }
 
-bool Cours::salleExiste(QString *errorMessage) const
+bool Cours::verifierSalleAffectable(QString *errorMessage) const
 {
     QSqlQuery query(DatabaseConnection::database());
     query.setForwardOnly(true);
     if (!query.prepare(QStringLiteral(
-            "SELECT ID_SALLE FROM SALLE WHERE ID_SALLE = :id_salle"))) {
+            "SELECT CAPACITE, STATUT FROM SALLE WHERE ID_SALLE = :id_salle"))) {
         setErrorMessage(errorMessage,
                         friendlyDatabaseError(query.lastError(), "vérifier la salle"));
         return false;
@@ -430,6 +609,75 @@ bool Cours::salleExiste(QString *errorMessage) const
     if (!query.next()) {
         setErrorMessage(errorMessage,
                         QStringLiteral("La salle sélectionnée n'existe plus."));
+        return false;
+    }
+
+    const int capacite = query.value(QStringLiteral("CAPACITE")).toInt();
+    const QString statut = query.value(QStringLiteral("STATUT")).toString();
+    if (statut == QStringLiteral("MAINTENANCE")) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("La salle sélectionnée est en maintenance."));
+        return false;
+    }
+    if (statut == QStringLiteral("INACTIVE")) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("La salle sélectionnée est inactive."));
+        return false;
+    }
+    if (statut != QStringLiteral("AVAILABLE")) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("La salle sélectionnée n'est pas disponible."));
+        return false;
+    }
+    if (m_nombreStagiaires > capacite) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("La capacité de cette salle est insuffisante pour le nombre de stagiaires."));
+        return false;
+    }
+
+    return true;
+}
+
+bool Cours::verifierAbsenceConflit(QString *errorMessage) const
+{
+    QString sql = QStringLiteral(
+        "SELECT C.ID_COURS FROM COURS C "
+        "WHERE C.ID_SALLE = :id_salle "
+        "AND C.DATE_DEBUT <= :date_fin "
+        "AND C.DATE_FIN >= :date_debut "
+        "AND C.HEURE_DEBUT < :heure_fin "
+        "AND C.HEURE_FIN > :heure_debut");
+    if (m_idCours > 0) {
+        sql += QStringLiteral(" AND C.ID_COURS <> :id_cours");
+    }
+    sql += QStringLiteral(" FETCH FIRST 1 ROW ONLY");
+
+    QSqlQuery query(DatabaseConnection::database());
+    query.setForwardOnly(true);
+    if (!query.prepare(sql)) {
+        setErrorMessage(errorMessage,
+                        friendlyDatabaseError(query.lastError(), "vérifier le créneau"));
+        return false;
+    }
+    query.bindValue(QStringLiteral(":id_salle"), m_idSalle);
+    query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
+    query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
+    query.bindValue(QStringLiteral(":heure_fin"),
+                    m_heureFin.toString(QStringLiteral("HH:mm")));
+    query.bindValue(QStringLiteral(":heure_debut"),
+                    m_heureDebut.toString(QStringLiteral("HH:mm")));
+    if (m_idCours > 0) {
+        query.bindValue(QStringLiteral(":id_cours"), m_idCours);
+    }
+
+    if (!query.exec()) {
+        setErrorMessage(errorMessage,
+                        friendlyDatabaseError(query.lastError(), "vérifier le créneau"));
+        return false;
+    }
+    if (query.next()) {
+        setErrorMessage(errorMessage,
+                        QStringLiteral("Cette salle est déjà occupée pendant ce créneau."));
         return false;
     }
 

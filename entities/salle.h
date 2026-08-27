@@ -9,6 +9,28 @@
 class Salle
 {
 public:
+    struct Recherche
+    {
+        QString nom;
+        QString typeSalle;
+        int capaciteMinimale = 0;
+        QString statut;
+    };
+
+    enum class CritereTri
+    {
+        IdSalle,
+        Nom,
+        Capacite,
+        Etage
+    };
+
+    enum class OrdreTri
+    {
+        Croissant,
+        Decroissant
+    };
+
     Salle() = default;
     Salle(qint64 idSalle,
           const QString &nom,
@@ -45,6 +67,11 @@ public:
     bool supprimer(QString *errorMessage = nullptr) const;
 
     static bool chargerListe(QList<Salle> &salles, QString *errorMessage = nullptr);
+    static bool rechercher(QList<Salle> &salles,
+                           const Recherche &recherche,
+                           CritereTri critereTri,
+                           OrdreTri ordreTri,
+                           QString *errorMessage = nullptr);
     static QStringList typesAutorises();
     static QStringList statutsAutorises();
 
@@ -61,4 +88,3 @@ private:
 };
 
 #endif // SALLE_H
-

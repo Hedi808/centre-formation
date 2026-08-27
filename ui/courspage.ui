@@ -195,6 +195,23 @@ QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
         </property>
        </widget>
       </item>
+      <item row="2" column="6">
+       <widget class="QPushButton" name="sallesAdapteesButton">
+        <property name="toolTip">
+         <string>Garder uniquement les salles disponibles, assez grandes et libres sur ce créneau.</string>
+        </property>
+        <property name="text">
+         <string>Salles adaptées</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="7">
+       <widget class="QPushButton" name="toutesSallesButton">
+        <property name="text">
+         <string>Toutes les salles</string>
+        </property>
+       </widget>
+      </item>
       <item row="3" column="0">
        <widget class="QLabel" name="descriptionLabel">
         <property name="text">
@@ -265,6 +282,105 @@ QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
          </widget>
         </item>
        </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="rechercheGroupBox">
+     <property name="title">
+      <string>Recherche multicritère et tri</string>
+     </property>
+     <layout class="QGridLayout" name="rechercheLayout">
+      <property name="horizontalSpacing">
+       <number>10</number>
+      </property>
+      <property name="verticalSpacing">
+       <number>8</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="titreRechercheLabel">
+        <property name="text">
+         <string>Titre</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="titreRechercheLineEdit">
+        <property name="placeholderText">
+         <string>Contient…</string>
+        </property>
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QLabel" name="niveauRechercheLabel">
+        <property name="text">
+         <string>Niveau</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="3">
+       <widget class="QComboBox" name="niveauRechercheComboBox"/>
+      </item>
+      <item row="0" column="4">
+       <widget class="QLabel" name="salleRechercheLabel">
+        <property name="text">
+         <string>Salle</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="5">
+       <widget class="QComboBox" name="salleRechercheComboBox"/>
+      </item>
+      <item row="0" column="6">
+       <widget class="QCheckBox" name="dateRechercheCheckBox">
+        <property name="text">
+         <string>Actif le</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="7">
+       <widget class="QDateEdit" name="dateRechercheEdit">
+        <property name="enabled">
+         <bool>false</bool>
+        </property>
+        <property name="displayFormat">
+         <string>dd/MM/yyyy</string>
+        </property>
+        <property name="calendarPopup">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="triLabel">
+        <property name="text">
+         <string>Trier par</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="triComboBox"/>
+      </item>
+      <item row="1" column="2">
+       <widget class="QLabel" name="ordreTriLabel">
+        <property name="text">
+         <string>Ordre</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="3">
+       <widget class="QComboBox" name="ordreTriComboBox"/>
+      </item>
+      <item row="1" column="6" colspan="2">
+       <widget class="QPushButton" name="reinitialiserFiltresButton">
+        <property name="text">
+         <string>Réinitialiser les filtres</string>
+        </property>
+       </widget>
       </item>
      </layout>
     </widget>
