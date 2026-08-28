@@ -3,6 +3,7 @@
 #include "database/databaseconnection.h"
 
 #include <QDebug>
+#include <QRegularExpression>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QVariant>
@@ -28,8 +29,14 @@ bool sharedConnectionIsReady(QString *errorMessage)
 
 QString friendlyDatabaseError(const QSqlError &error, const QString &operation)
 {
-    const QString technicalError = error.text();
-    qWarning().noquote() << "Erreur Oracle Cours -" << operation << ':' << technicalError;
+    const QString technicalError = error.databaseText()
+                                   + QLatin1Char(' ') + error.driverText()
+                                   + QLatin1Char(' ') + error.nativeErrorCode();
+    qWarning().noquote()
+        << "Erreur Oracle Cours -" << operation
+        << "\nnativeErrorCode:" << error.nativeErrorCode()
+        << "\ndatabaseText:" << error.databaseText()
+        << "\ndriverText:" << error.driverText();
 
     if (technicalError.contains(QStringLiteral("ORA-02291"), Qt::CaseInsensitive)
         || technicalError.contains(QStringLiteral("FK_COURS_SALLE"), Qt::CaseInsensitive)) {
@@ -37,8 +44,54 @@ QString friendlyDatabaseError(const QSqlError &error, const QString &operation)
             "La salle sélectionnée n'existe plus. Actualisez la liste des salles.");
     }
 
-    if (technicalError.contains(QStringLiteral("ORA-02290"), Qt::CaseInsensitive)) {
-        return QStringLiteral("Les données du cours ne respectent pas les contraintes Oracle.");
+    if (technicalError.contains(QStringLiteral("ORA-02290"), Qt::CaseInsensitive)
+        || error.nativeErrorCode() == QStringLiteral("2290")) {
+        static const QRegularExpression constraintPattern(
+            QStringLiteral(R"(\((?:[A-Z0-9_$#]+\.)?([A-Z0-9_$#]+)\))"),
+            QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch match = constraintPattern.match(technicalError);
+        const QString constraintName = match.hasMatch()
+                                           ? match.captured(1).toUpper()
+                                           : QString();
+
+        qWarning().noquote() << "Contrainte CHECK Oracle détectée:" << constraintName;
+
+        if (constraintName == QStringLiteral("CK_COURS_TITRE")) {
+            return QStringLiteral("Le titre du cours doit contenir au moins 2 caractères.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_NIVEAU")) {
+            return QStringLiteral(
+                "Le niveau doit être DEBUTANT, INTERMEDIAIRE ou AVANCE.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_DATES")) {
+            return QStringLiteral("La date de fin ne peut pas précéder la date de début.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_DATES_SANS_HEURE")) {
+            return QStringLiteral(
+                "Les dates du cours doivent être enregistrées sans composante horaire.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_HEURE_DEBUT")) {
+            return QStringLiteral("L'heure de début doit respecter le format HH:mm.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_HEURE_FIN")) {
+            return QStringLiteral("L'heure de fin doit respecter le format HH:mm.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_HORAIRES")
+            || constraintName == QStringLiteral("CK_COURS_PERIODE")) {
+            return QStringLiteral(
+                "Pour un cours sur une journée, l'heure de fin doit suivre l'heure de début.");
+        }
+        if (constraintName == QStringLiteral("CK_COURS_STAGIAIRES")) {
+            return QStringLiteral(
+                "Le nombre de stagiaires doit être compris entre 0 et 9999.");
+        }
+        if (!constraintName.isEmpty()) {
+            return QStringLiteral("La contrainte Oracle %1 a refusé les données du cours.")
+                .arg(constraintName);
+        }
+
+        return QStringLiteral(
+            "Oracle a refusé une contrainte CHECK du cours. Consultez le journal technique.");
     }
 
     if (technicalError.contains(QStringLiteral("ORA-01400"), Qt::CaseInsensitive)) {
@@ -297,15 +350,33 @@ bool Cours::ajouter(QString *errorMessage) const
         return false;
     }
 
+    const QString heureDebutSql = m_heureDebut.toString(QStringLiteral("HH:mm"));
+    const QString heureFinSql = m_heureFin.toString(QStringLiteral("HH:mm"));
     query.bindValue(QStringLiteral(":titre"), m_titre.trimmed());
     query.bindValue(QStringLiteral(":description"), m_description.trimmed());
     query.bindValue(QStringLiteral(":niveau"), m_niveau);
     query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
     query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
-    query.bindValue(QStringLiteral(":heure_debut"), m_heureDebut.toString(QStringLiteral("HH:mm")));
-    query.bindValue(QStringLiteral(":heure_fin"), m_heureFin.toString(QStringLiteral("HH:mm")));
+    query.bindValue(QStringLiteral(":heure_debut"), heureDebutSql);
+    query.bindValue(QStringLiteral(":heure_fin"), heureFinSql);
     query.bindValue(QStringLiteral(":nb_stagiaires"), m_nombreStagiaires);
     query.bindValue(QStringLiteral(":id_salle"), m_idSalle);
+
+    qInfo().noquote()
+        << "Cours::ajouter valeurs liées"
+        << "\ntitre:" << query.boundValue(QStringLiteral(":titre")).toString()
+        << "\nniveau:" << query.boundValue(QStringLiteral(":niveau")).toString()
+        << "\ndate_debut:" << m_dateDebut.toString(Qt::ISODate)
+        << "type:" << query.boundValue(QStringLiteral(":date_debut")).metaType().name()
+        << "\ndate_fin:" << m_dateFin.toString(Qt::ISODate)
+        << "type:" << query.boundValue(QStringLiteral(":date_fin")).metaType().name()
+        << "\nheure_debut:" << query.boundValue(QStringLiteral(":heure_debut")).toString()
+        << "type:" << query.boundValue(QStringLiteral(":heure_debut")).metaType().name()
+        << "\nheure_fin:" << query.boundValue(QStringLiteral(":heure_fin")).toString()
+        << "type:" << query.boundValue(QStringLiteral(":heure_fin")).metaType().name()
+        << "\nnb_stagiaires:"
+        << query.boundValue(QStringLiteral(":nb_stagiaires")).toInt()
+        << "\nid_salle:" << query.boundValue(QStringLiteral(":id_salle")).toLongLong();
 
     if (!query.exec()) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "ajouter"));
