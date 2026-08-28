@@ -339,44 +339,56 @@ bool Cours::ajouter(QString *errorMessage) const
         return false;
     }
 
+    // With the Qt 6.11.2 QOCI/Oracle 26ai combination used by this project,
+    // QString SQLT_STR input buffers are corrupted before OCI executes the
+    // statement. QByteArray uses QOCI's stable RAW binding path; Oracle then
+    // converts the UTF-8 bytes back to VARCHAR2 inside the prepared statement.
     QSqlQuery query(DatabaseConnection::database());
     if (!query.prepare(QStringLiteral(
             "INSERT INTO COURS "
             "(TITRE, DESCRIPTION, NIVEAU, DATE_DEBUT, DATE_FIN, HEURE_DEBUT, "
             "HEURE_FIN, NB_STAGIAIRES, ID_SALLE) "
-            "VALUES (:titre, :description, :niveau, :date_debut, :date_fin, "
-            ":heure_debut, :heure_fin, :nb_stagiaires, :id_salle)"))) {
+            "VALUES (UTL_RAW.CAST_TO_VARCHAR2(:titre), "
+            "UTL_RAW.CAST_TO_VARCHAR2(:description), "
+            "UTL_RAW.CAST_TO_VARCHAR2(:niveau), :date_debut, :date_fin, "
+            "UTL_RAW.CAST_TO_VARCHAR2(:heure_debut), "
+            "UTL_RAW.CAST_TO_VARCHAR2(:heure_fin), :nb_stagiaires, :id_salle)"))) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "ajouter"));
         return false;
     }
 
     const QString heureDebutSql = m_heureDebut.toString(QStringLiteral("HH:mm"));
     const QString heureFinSql = m_heureFin.toString(QStringLiteral("HH:mm"));
-    query.bindValue(QStringLiteral(":titre"), m_titre.trimmed());
-    query.bindValue(QStringLiteral(":description"), m_description.trimmed());
-    query.bindValue(QStringLiteral(":niveau"), m_niveau);
+    query.bindValue(QStringLiteral(":titre"), m_titre.trimmed().toUtf8());
+    query.bindValue(QStringLiteral(":description"), m_description.trimmed().toUtf8());
+    query.bindValue(QStringLiteral(":niveau"), m_niveau.toUtf8());
     query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
     query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
-    query.bindValue(QStringLiteral(":heure_debut"), heureDebutSql);
-    query.bindValue(QStringLiteral(":heure_fin"), heureFinSql);
+    query.bindValue(QStringLiteral(":heure_debut"), heureDebutSql.toUtf8());
+    query.bindValue(QStringLiteral(":heure_fin"), heureFinSql.toUtf8());
     query.bindValue(QStringLiteral(":nb_stagiaires"), m_nombreStagiaires);
     query.bindValue(QStringLiteral(":id_salle"), m_idSalle);
 
-    qInfo().noquote()
-        << "Cours::ajouter valeurs liées"
-        << "\ntitre:" << query.boundValue(QStringLiteral(":titre")).toString()
-        << "\nniveau:" << query.boundValue(QStringLiteral(":niveau")).toString()
-        << "\ndate_debut:" << m_dateDebut.toString(Qt::ISODate)
-        << "type:" << query.boundValue(QStringLiteral(":date_debut")).metaType().name()
-        << "\ndate_fin:" << m_dateFin.toString(Qt::ISODate)
-        << "type:" << query.boundValue(QStringLiteral(":date_fin")).metaType().name()
-        << "\nheure_debut:" << query.boundValue(QStringLiteral(":heure_debut")).toString()
-        << "type:" << query.boundValue(QStringLiteral(":heure_debut")).metaType().name()
-        << "\nheure_fin:" << query.boundValue(QStringLiteral(":heure_fin")).toString()
-        << "type:" << query.boundValue(QStringLiteral(":heure_fin")).metaType().name()
-        << "\nnb_stagiaires:"
-        << query.boundValue(QStringLiteral(":nb_stagiaires")).toInt()
-        << "\nid_salle:" << query.boundValue(QStringLiteral(":id_salle")).toLongLong();
+    const QStringList boundNames = query.boundValueNames();
+    const QVariantList boundValues = query.boundValues();
+    qDebug() << "Prepared query:" << query.lastQuery();
+    qDebug() << "Bound names:" << boundNames;
+    qDebug() << "Bound values:" << boundValues;
+
+    const qsizetype boundCount = qMin(boundNames.size(), boundValues.size());
+    for (qsizetype i = 0; i < boundCount; ++i) {
+        qDebug() << i
+                 << boundNames.at(i)
+                 << boundValues.at(i)
+                 << boundValues.at(i).typeName();
+    }
+
+    const QVariant niveauBound = query.boundValue(QStringLiteral(":niveau"));
+    qDebug() << ":niveau QVariant =" << niveauBound;
+    qDebug() << ":niveau type =" << niveauBound.typeName();
+    qDebug() << ":niveau string =" << niveauBound.toString();
+    qDebug() << ":niveau length =" << niveauBound.toString().length();
+    qDebug() << ":niveau UTF8 HEX =" << niveauBound.toString().toUtf8().toHex();
 
     if (!query.exec()) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "ajouter"));
@@ -408,22 +420,27 @@ bool Cours::modifier(QString *errorMessage) const
     QSqlQuery query(DatabaseConnection::database());
     if (!query.prepare(QStringLiteral(
             "UPDATE COURS SET "
-            "TITRE = :titre, DESCRIPTION = :description, NIVEAU = :niveau, "
+            "TITRE = UTL_RAW.CAST_TO_VARCHAR2(:titre), "
+            "DESCRIPTION = UTL_RAW.CAST_TO_VARCHAR2(:description), "
+            "NIVEAU = UTL_RAW.CAST_TO_VARCHAR2(:niveau), "
             "DATE_DEBUT = :date_debut, DATE_FIN = :date_fin, "
-            "HEURE_DEBUT = :heure_debut, HEURE_FIN = :heure_fin, "
+            "HEURE_DEBUT = UTL_RAW.CAST_TO_VARCHAR2(:heure_debut), "
+            "HEURE_FIN = UTL_RAW.CAST_TO_VARCHAR2(:heure_fin), "
             "NB_STAGIAIRES = :nb_stagiaires, ID_SALLE = :id_salle, "
             "UPDATED_AT = SYSTIMESTAMP WHERE ID_COURS = :id_cours"))) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "modifier"));
         return false;
     }
 
-    query.bindValue(QStringLiteral(":titre"), m_titre.trimmed());
-    query.bindValue(QStringLiteral(":description"), m_description.trimmed());
-    query.bindValue(QStringLiteral(":niveau"), m_niveau);
+    query.bindValue(QStringLiteral(":titre"), m_titre.trimmed().toUtf8());
+    query.bindValue(QStringLiteral(":description"), m_description.trimmed().toUtf8());
+    query.bindValue(QStringLiteral(":niveau"), m_niveau.toUtf8());
     query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
     query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
-    query.bindValue(QStringLiteral(":heure_debut"), m_heureDebut.toString(QStringLiteral("HH:mm")));
-    query.bindValue(QStringLiteral(":heure_fin"), m_heureFin.toString(QStringLiteral("HH:mm")));
+    query.bindValue(QStringLiteral(":heure_debut"),
+                    m_heureDebut.toString(QStringLiteral("HH:mm")).toUtf8());
+    query.bindValue(QStringLiteral(":heure_fin"),
+                    m_heureFin.toString(QStringLiteral("HH:mm")).toUtf8());
     query.bindValue(QStringLiteral(":nb_stagiaires"), m_nombreStagiaires);
     query.bindValue(QStringLiteral(":id_salle"), m_idSalle);
     query.bindValue(QStringLiteral(":id_cours"), m_idCours);
@@ -520,10 +537,13 @@ bool Cours::rechercher(QList<Cours> &cours,
         "FROM COURS C JOIN SALLE S ON S.ID_SALLE = C.ID_SALLE "
         "WHERE 1 = 1");
     if (!recherche.titre.trimmed().isEmpty()) {
-        sql += QStringLiteral(" AND UPPER(C.TITRE) LIKE '%' || UPPER(:titre) || '%'");
+        sql += QStringLiteral(
+            " AND UPPER(C.TITRE) LIKE '%' || "
+            "UPPER(UTL_RAW.CAST_TO_VARCHAR2(:titre)) || '%'");
     }
     if (!recherche.niveau.isEmpty()) {
-        sql += QStringLiteral(" AND C.NIVEAU = :niveau");
+        sql += QStringLiteral(
+            " AND C.NIVEAU = UTL_RAW.CAST_TO_VARCHAR2(:niveau)");
     }
     if (recherche.idSalle > 0) {
         sql += QStringLiteral(" AND C.ID_SALLE = :id_salle");
@@ -544,10 +564,10 @@ bool Cours::rechercher(QList<Cours> &cours,
         return false;
     }
     if (!recherche.titre.trimmed().isEmpty()) {
-        query.bindValue(QStringLiteral(":titre"), recherche.titre.trimmed());
+        query.bindValue(QStringLiteral(":titre"), recherche.titre.trimmed().toUtf8());
     }
     if (!recherche.niveau.isEmpty()) {
-        query.bindValue(QStringLiteral(":niveau"), recherche.niveau);
+        query.bindValue(QStringLiteral(":niveau"), recherche.niveau.toUtf8());
     }
     if (recherche.idSalle > 0) {
         query.bindValue(QStringLiteral(":id_salle"), recherche.idSalle);
@@ -607,8 +627,8 @@ bool Cours::chargerSallesAdaptees(QList<Salle> &salles, QString *errorMessage) c
         "WHERE C.ID_SALLE = S.ID_SALLE "
         "AND C.DATE_DEBUT <= :date_fin "
         "AND C.DATE_FIN >= :date_debut "
-        "AND C.HEURE_DEBUT < :heure_fin "
-        "AND C.HEURE_FIN > :heure_debut");
+        "AND C.HEURE_DEBUT < UTL_RAW.CAST_TO_VARCHAR2(:heure_fin) "
+        "AND C.HEURE_FIN > UTL_RAW.CAST_TO_VARCHAR2(:heure_debut)");
     if (m_idCours > 0) {
         sql += QStringLiteral(" AND C.ID_COURS <> :id_cours");
     }
@@ -625,9 +645,9 @@ bool Cours::chargerSallesAdaptees(QList<Salle> &salles, QString *errorMessage) c
     query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
     query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
     query.bindValue(QStringLiteral(":heure_fin"),
-                    m_heureFin.toString(QStringLiteral("HH:mm")));
+                    m_heureFin.toString(QStringLiteral("HH:mm")).toUtf8());
     query.bindValue(QStringLiteral(":heure_debut"),
-                    m_heureDebut.toString(QStringLiteral("HH:mm")));
+                    m_heureDebut.toString(QStringLiteral("HH:mm")).toUtf8());
     if (m_idCours > 0) {
         query.bindValue(QStringLiteral(":id_cours"), m_idCours);
     }
@@ -716,8 +736,8 @@ bool Cours::verifierAbsenceConflit(QString *errorMessage) const
         "WHERE C.ID_SALLE = :id_salle "
         "AND C.DATE_DEBUT <= :date_fin "
         "AND C.DATE_FIN >= :date_debut "
-        "AND C.HEURE_DEBUT < :heure_fin "
-        "AND C.HEURE_FIN > :heure_debut");
+        "AND C.HEURE_DEBUT < UTL_RAW.CAST_TO_VARCHAR2(:heure_fin) "
+        "AND C.HEURE_FIN > UTL_RAW.CAST_TO_VARCHAR2(:heure_debut)");
     if (m_idCours > 0) {
         sql += QStringLiteral(" AND C.ID_COURS <> :id_cours");
     }
@@ -734,9 +754,9 @@ bool Cours::verifierAbsenceConflit(QString *errorMessage) const
     query.bindValue(QStringLiteral(":date_fin"), m_dateFin);
     query.bindValue(QStringLiteral(":date_debut"), m_dateDebut);
     query.bindValue(QStringLiteral(":heure_fin"),
-                    m_heureFin.toString(QStringLiteral("HH:mm")));
+                    m_heureFin.toString(QStringLiteral("HH:mm")).toUtf8());
     query.bindValue(QStringLiteral(":heure_debut"),
-                    m_heureDebut.toString(QStringLiteral("HH:mm")));
+                    m_heureDebut.toString(QStringLiteral("HH:mm")).toUtf8());
     if (m_idCours > 0) {
         query.bindValue(QStringLiteral(":id_cours"), m_idCours);
     }
