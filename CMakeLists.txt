@@ -32,6 +32,8 @@ qt_add_executable(CentreFormation
     entities/cours.h
     entities/salle.cpp
     entities/salle.h
+    services/pdfservice.cpp
+    services/pdfservice.h
     services/statisticsservice.cpp
     services/statisticsservice.h
     ui/courspage.cpp

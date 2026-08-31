@@ -2,15 +2,21 @@
 #include "ui_courspage.h"
 
 #include "entities/salle.h"
+#include "services/pdfservice.h"
 
 #include <QDate>
+#include <QDir>
+#include <QFileDialog>
 #include <QHeaderView>
 #include <QItemSelection>
 #include <QMessageBox>
 #include <QSignalBlocker>
 #include <QStandardItem>
 #include <QStandardItemModel>
+#include <QStandardPaths>
 #include <QTime>
+
+#include <algorithm>
 
 namespace {
 QStandardItem *displayItem(const QVariant &value)
@@ -72,6 +78,7 @@ CoursPage::CoursPage(QWidget *parent)
     connect(ui->ajouterButton, &QPushButton::clicked, this, &CoursPage::ajouterCours);
     connect(ui->modifierButton, &QPushButton::clicked, this, &CoursPage::modifierCours);
     connect(ui->supprimerButton, &QPushButton::clicked, this, &CoursPage::supprimerCours);
+    connect(ui->pdfButton, &QPushButton::clicked, this, &CoursPage::genererPdf);
     connect(ui->viderButton, &QPushButton::clicked, this, &CoursPage::viderFormulaire);
     connect(ui->sallesAdapteesButton,
             &QPushButton::clicked,
@@ -318,6 +325,51 @@ void CoursPage::supprimerCours()
     viderFormulaire();
     emit donneesModifiees();
     afficherInformation(tr("Le cours a été supprimé avec succès."));
+}
+
+void CoursPage::genererPdf()
+{
+    if (m_selectedCoursId <= 0) {
+        afficherErreur(tr("Sélectionnez un cours dans le tableau avant de générer son PDF."));
+        return;
+    }
+
+    const auto selectedCours = std::find_if(
+        m_cours.cbegin(),
+        m_cours.cend(),
+        [this](const Cours &cours) { return cours.idCours() == m_selectedCoursId; });
+    if (selectedCours == m_cours.cend()) {
+        afficherErreur(tr("Le cours sélectionné n'est plus disponible. Actualisez la liste."));
+        return;
+    }
+
+    QString documentsPath = QStandardPaths::writableLocation(
+        QStandardPaths::DocumentsLocation);
+    if (documentsPath.isEmpty()) {
+        documentsPath = QDir::homePath();
+    }
+    QString filePath = QFileDialog::getSaveFileName(
+        this,
+        tr("Enregistrer la fiche du cours"),
+        QDir(documentsPath).filePath(PdfService::nomFichierCours(*selectedCours)),
+        tr("Document PDF (*.pdf)"));
+    if (filePath.isEmpty()) {
+        return;
+    }
+    if (!filePath.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive)) {
+        filePath += QStringLiteral(".pdf");
+    }
+
+    QString errorMessage;
+    if (!PdfService::genererFicheCours(*selectedCours, filePath, &errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    const QString message = tr("La fiche PDF du cours a été générée :\n%1")
+                                .arg(QDir::toNativeSeparators(filePath));
+    afficherInformation(message);
+    QMessageBox::information(this, tr("PDF généré"), message);
 }
 
 void CoursPage::viderFormulaire()

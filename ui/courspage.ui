@@ -20,6 +20,7 @@ QPushButton { color: #0f172a; min-height: 34px; padding: 0 14px; border-radius: 
 QPushButton#ajouterButton { color: white; background: #2563eb; }
 QPushButton#modifierButton { color: white; background: #0f766e; }
 QPushButton#supprimerButton { color: white; background: #b91c1c; }
+QPushButton#pdfButton { color: white; background: #7c3aed; }
 QPushButton:disabled { color: #94a3b8; background: #e2e8f0; }
 QTableView { color: #0f172a; background: white; alternate-background-color: #f1f5f9; border: 1px solid #dbe3ec; gridline-color: #e2e8f0; selection-background-color: #bfdbfe; selection-color: #0f172a; }
 QHeaderView::section { color: #0f172a; background: #e2e8f0; padding: 7px; border: 0; border-right: 1px solid #cbd5e1; font-weight: 600; }
@@ -246,6 +247,16 @@ QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
            </size>
           </property>
          </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pdfButton">
+          <property name="toolTip">
+           <string>Générer une fiche PDF personnalisée pour le cours sélectionné.</string>
+          </property>
+          <property name="text">
+           <string>Générer PDF</string>
+          </property>
+         </widget>
         </item>
         <item>
          <widget class="QPushButton" name="viderButton">

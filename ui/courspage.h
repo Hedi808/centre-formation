@@ -34,6 +34,7 @@ private slots:
     void chargerSelection(const QItemSelection &selected, const QItemSelection &deselected);
     void reinitialiserFiltres();
     void afficherSallesAdaptees();
+    void genererPdf();
 
 private:
     Cours coursDepuisFormulaire(qint64 idCours = 0) const;

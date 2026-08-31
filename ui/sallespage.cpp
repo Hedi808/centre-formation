@@ -2,13 +2,19 @@
 #include "ui_sallespage.h"
 
 #include "entities/salle.h"
+#include "services/pdfservice.h"
 
+#include <QDir>
+#include <QFileDialog>
 #include <QHeaderView>
 #include <QItemSelection>
 #include <QMessageBox>
 #include <QSignalBlocker>
 #include <QStandardItem>
 #include <QStandardItemModel>
+#include <QStandardPaths>
+
+#include <algorithm>
 
 namespace {
 QStandardItem *displayItem(const QVariant &value)
@@ -73,6 +79,7 @@ SallesPage::SallesPage(QWidget *parent)
     connect(ui->ajouterButton, &QPushButton::clicked, this, &SallesPage::ajouterSalle);
     connect(ui->modifierButton, &QPushButton::clicked, this, &SallesPage::modifierSalle);
     connect(ui->supprimerButton, &QPushButton::clicked, this, &SallesPage::supprimerSalle);
+    connect(ui->pdfButton, &QPushButton::clicked, this, &SallesPage::genererPdf);
     connect(ui->viderButton, &QPushButton::clicked, this, &SallesPage::viderFormulaire);
     connect(ui->reinitialiserFiltresButton,
             &QPushButton::clicked,
@@ -198,6 +205,51 @@ void SallesPage::supprimerSalle()
     afficherInformation(tr("La salle a été supprimée avec succès."));
 }
 
+void SallesPage::genererPdf()
+{
+    if (m_selectedSalleId <= 0) {
+        afficherErreur(tr("Sélectionnez une salle dans le tableau avant de générer son PDF."));
+        return;
+    }
+
+    const auto selectedSalle = std::find_if(
+        m_salles.cbegin(),
+        m_salles.cend(),
+        [this](const Salle &salle) { return salle.idSalle() == m_selectedSalleId; });
+    if (selectedSalle == m_salles.cend()) {
+        afficherErreur(tr("La salle sélectionnée n'est plus disponible. Actualisez la liste."));
+        return;
+    }
+
+    QString documentsPath = QStandardPaths::writableLocation(
+        QStandardPaths::DocumentsLocation);
+    if (documentsPath.isEmpty()) {
+        documentsPath = QDir::homePath();
+    }
+    QString filePath = QFileDialog::getSaveFileName(
+        this,
+        tr("Enregistrer la fiche de la salle"),
+        QDir(documentsPath).filePath(PdfService::nomFichierSalle(*selectedSalle)),
+        tr("Document PDF (*.pdf)"));
+    if (filePath.isEmpty()) {
+        return;
+    }
+    if (!filePath.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive)) {
+        filePath += QStringLiteral(".pdf");
+    }
+
+    QString errorMessage;
+    if (!PdfService::genererFicheSalle(*selectedSalle, filePath, &errorMessage)) {
+        afficherErreur(errorMessage);
+        return;
+    }
+
+    const QString message = tr("La fiche PDF de la salle a été générée :\n%1")
+                                .arg(QDir::toNativeSeparators(filePath));
+    afficherInformation(message);
+    QMessageBox::information(this, tr("PDF généré"), message);
+}
+
 void SallesPage::viderFormulaire()
 {
     m_selectedSalleId = 0;
@@ -240,20 +292,25 @@ void SallesPage::chargerSelection(const QItemSelection &selected,
     }
 
     const int row = selected.indexes().constFirst().row();
-    m_selectedSalleId = m_model->index(row, 0).data(Qt::DisplayRole).toLongLong();
-    ui->nomLineEdit->setText(m_model->index(row, 1).data().toString());
-    ui->capaciteSpinBox->setValue(m_model->index(row, 2).data().toInt());
+    if (row < 0 || row >= m_salles.size()) {
+        return;
+    }
 
-    const QString typeSalle = m_model->index(row, 3).data().toString();
+    const Salle &salle = m_salles.at(row);
+    m_selectedSalleId = salle.idSalle();
+    ui->nomLineEdit->setText(salle.nom());
+    ui->capaciteSpinBox->setValue(salle.capacite());
+
+    const QString typeSalle = salle.typeSalle();
     const int typeIndex = ui->typeComboBox->findData(typeSalle);
     if (typeIndex >= 0) {
         ui->typeComboBox->setCurrentIndex(typeIndex);
     }
 
-    ui->etageSpinBox->setValue(m_model->index(row, 4).data().toInt());
-    ui->equipementLineEdit->setText(m_model->index(row, 5).data().toString());
+    ui->etageSpinBox->setValue(salle.etage());
+    ui->equipementLineEdit->setText(salle.equipement());
 
-    const QString statut = m_model->index(row, 6).data().toString();
+    const QString statut = salle.statut();
     const int statutIndex = ui->statutComboBox->findData(statut);
     if (statutIndex >= 0) {
         ui->statutComboBox->setCurrentIndex(statutIndex);
@@ -277,9 +334,8 @@ bool SallesPage::actualiserTable()
     const auto ordreTri = static_cast<Salle::OrdreTri>(
         ui->ordreTriComboBox->currentData().toInt());
 
-    QList<Salle> salles;
     QString errorMessage;
-    if (!Salle::rechercher(salles,
+    if (!Salle::rechercher(m_salles,
                            recherche,
                            critereTri,
                            ordreTri,
@@ -291,7 +347,7 @@ bool SallesPage::actualiserTable()
     m_selectedSalleId = 0;
     definirEtatSelection(false);
     m_model->removeRows(0, m_model->rowCount());
-    for (const Salle &salle : salles) {
+    for (const Salle &salle : m_salles) {
         const int row = m_model->rowCount();
         m_model->insertRow(row);
         m_model->setItem(row, 0, displayItem(salle.idSalle()));
@@ -303,7 +359,7 @@ bool SallesPage::actualiserTable()
         m_model->setItem(row, 6, displayItem(salle.statut()));
     }
 
-    ui->messageLabel->setText(tr("%n salle(s) affichée(s).", nullptr, salles.size()));
+    ui->messageLabel->setText(tr("%n salle(s) affichée(s).", nullptr, m_salles.size()));
     ui->messageLabel->setStyleSheet(QStringLiteral("color: #334155;"));
     return true;
 }
