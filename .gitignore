@@ -33,6 +33,11 @@ config/local/
 config/*.local.ini
 oracle-password*
 
+# Locally generated reports and presentation captures
+*.pdf
+/screenshots/
+/exports/
+
 # Operating-system and editor noise
 .DS_Store
 Thumbs.db
