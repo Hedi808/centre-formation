@@ -23,6 +23,37 @@ QStandardItem *displayItem(const QVariant &value)
     item->setData(value, Qt::DisplayRole);
     return item;
 }
+
+QString typeSalleAffiche(const QString &type)
+{
+    if (type == QStringLiteral("CLASSE")) {
+        return QStringLiteral("Salle de classe");
+    }
+    if (type == QStringLiteral("INFORMATIQUE")) {
+        return QStringLiteral("Salle informatique");
+    }
+    if (type == QStringLiteral("LABORATOIRE")) {
+        return QStringLiteral("Laboratoire");
+    }
+    if (type == QStringLiteral("CONFERENCE")) {
+        return QStringLiteral("Salle de conférence");
+    }
+    return type;
+}
+
+QString statutSalleAffiche(const QString &statut)
+{
+    if (statut == QStringLiteral("AVAILABLE")) {
+        return QStringLiteral("Disponible");
+    }
+    if (statut == QStringLiteral("MAINTENANCE")) {
+        return QStringLiteral("Maintenance");
+    }
+    if (statut == QStringLiteral("INACTIVE")) {
+        return QStringLiteral("Inactive");
+    }
+    return statut;
+}
 }
 
 SallesPage::SallesPage(QWidget *parent)
@@ -31,6 +62,8 @@ SallesPage::SallesPage(QWidget *parent)
     , m_model(new QStandardItemModel(this))
 {
     ui->setupUi(this);
+    ui->titleLabel->hide();
+    ui->subtitleLabel->hide();
 
     ui->typeComboBox->addItem(tr("Salle de classe"), QStringLiteral("CLASSE"));
     ui->typeComboBox->addItem(tr("Salle informatique"), QStringLiteral("INFORMATIQUE"));
@@ -75,6 +108,18 @@ SallesPage::SallesPage(QWidget *parent)
     ui->sallesTableView->setModel(m_model);
     ui->sallesTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui->sallesTableView->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+    ui->sallesTableView->horizontalHeader()->setMinimumSectionSize(72);
+    ui->sallesTableView->verticalHeader()->setDefaultSectionSize(34);
+    ui->sallesTableView->setShowGrid(false);
+    ui->sallesTableView->setWordWrap(false);
+    ui->sallesTableView->setTextElideMode(Qt::ElideRight);
+    ui->sallesTableView->setAccessibleName(tr("Liste des salles"));
+
+    ui->ajouterButton->setToolTip(tr("Ajouter la salle saisie."));
+    ui->modifierButton->setToolTip(tr("Enregistrer les modifications de la salle sélectionnée."));
+    ui->supprimerButton->setToolTip(tr("Supprimer la salle sélectionnée."));
+    ui->viderButton->setToolTip(tr("Vider le formulaire de salle."));
+    ui->reinitialiserFiltresButton->setToolTip(tr("Effacer tous les filtres et rétablir le tri initial."));
 
     connect(ui->ajouterButton, &QPushButton::clicked, this, &SallesPage::ajouterSalle);
     connect(ui->modifierButton, &QPushButton::clicked, this, &SallesPage::modifierSalle);
@@ -142,7 +187,7 @@ void SallesPage::ajouterSalle()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("La salle a été ajoutée avec succès."));
+    afficherInformation(tr("Salle ajoutée avec succès."));
 }
 
 void SallesPage::modifierSalle()
@@ -169,7 +214,7 @@ void SallesPage::modifierSalle()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("La salle a été modifiée avec succès."));
+    afficherInformation(tr("Salle modifiée avec succès."));
 }
 
 void SallesPage::supprimerSalle()
@@ -202,7 +247,7 @@ void SallesPage::supprimerSalle()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("La salle a été supprimée avec succès."));
+    afficherInformation(tr("Salle supprimée avec succès."));
 }
 
 void SallesPage::genererPdf()
@@ -353,10 +398,10 @@ bool SallesPage::actualiserTable()
         m_model->setItem(row, 0, displayItem(salle.idSalle()));
         m_model->setItem(row, 1, displayItem(salle.nom()));
         m_model->setItem(row, 2, displayItem(salle.capacite()));
-        m_model->setItem(row, 3, displayItem(salle.typeSalle()));
+        m_model->setItem(row, 3, displayItem(typeSalleAffiche(salle.typeSalle())));
         m_model->setItem(row, 4, displayItem(salle.etage()));
         m_model->setItem(row, 5, displayItem(salle.equipement()));
-        m_model->setItem(row, 6, displayItem(salle.statut()));
+        m_model->setItem(row, 6, displayItem(statutSalleAffiche(salle.statut())));
     }
 
     ui->messageLabel->setText(tr("%n salle(s) affichée(s).", nullptr, m_salles.size()));

@@ -369,27 +369,6 @@ bool Cours::ajouter(QString *errorMessage) const
     query.bindValue(QStringLiteral(":nb_stagiaires"), m_nombreStagiaires);
     query.bindValue(QStringLiteral(":id_salle"), m_idSalle);
 
-    const QStringList boundNames = query.boundValueNames();
-    const QVariantList boundValues = query.boundValues();
-    qDebug() << "Prepared query:" << query.lastQuery();
-    qDebug() << "Bound names:" << boundNames;
-    qDebug() << "Bound values:" << boundValues;
-
-    const qsizetype boundCount = qMin(boundNames.size(), boundValues.size());
-    for (qsizetype i = 0; i < boundCount; ++i) {
-        qDebug() << i
-                 << boundNames.at(i)
-                 << boundValues.at(i)
-                 << boundValues.at(i).typeName();
-    }
-
-    const QVariant niveauBound = query.boundValue(QStringLiteral(":niveau"));
-    qDebug() << ":niveau QVariant =" << niveauBound;
-    qDebug() << ":niveau type =" << niveauBound.typeName();
-    qDebug() << ":niveau string =" << niveauBound.toString();
-    qDebug() << ":niveau length =" << niveauBound.toString().length();
-    qDebug() << ":niveau UTF8 HEX =" << niveauBound.toString().toUtf8().toHex();
-
     if (!query.exec()) {
         setErrorMessage(errorMessage, friendlyDatabaseError(query.lastError(), "ajouter"));
         return false;

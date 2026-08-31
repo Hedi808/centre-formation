@@ -25,6 +25,34 @@ QStandardItem *displayItem(const QVariant &value)
     item->setData(value, Qt::DisplayRole);
     return item;
 }
+
+QString niveauAffiche(const QString &niveau)
+{
+    if (niveau == QStringLiteral("DEBUTANT")) {
+        return QStringLiteral("Débutant");
+    }
+    if (niveau == QStringLiteral("INTERMEDIAIRE")) {
+        return QStringLiteral("Intermédiaire");
+    }
+    if (niveau == QStringLiteral("AVANCE")) {
+        return QStringLiteral("Avancé");
+    }
+    return niveau;
+}
+
+QString statutSalleAffiche(const QString &statut)
+{
+    if (statut == QStringLiteral("AVAILABLE")) {
+        return QStringLiteral("Disponible");
+    }
+    if (statut == QStringLiteral("MAINTENANCE")) {
+        return QStringLiteral("Maintenance");
+    }
+    if (statut == QStringLiteral("INACTIVE")) {
+        return QStringLiteral("Inactive");
+    }
+    return statut;
+}
 }
 CoursPage::CoursPage(QWidget *parent)
     : QWidget(parent)
@@ -32,6 +60,8 @@ CoursPage::CoursPage(QWidget *parent)
     , m_model(new QStandardItemModel(this))
 {
     ui->setupUi(this);
+    ui->titleLabel->hide();
+    ui->subtitleLabel->hide();
 
     ui->niveauComboBox->addItem(tr("Débutant"), QStringLiteral("DEBUTANT"));
     ui->niveauComboBox->addItem(tr("Intermédiaire"), QStringLiteral("INTERMEDIAIRE"));
@@ -74,6 +104,19 @@ CoursPage::CoursPage(QWidget *parent)
     ui->coursTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui->coursTableView->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->coursTableView->horizontalHeader()->setSectionResizeMode(9, QHeaderView::Stretch);
+    ui->coursTableView->horizontalHeader()->setMinimumSectionSize(72);
+    ui->coursTableView->verticalHeader()->setDefaultSectionSize(34);
+    ui->coursTableView->setShowGrid(false);
+    ui->coursTableView->setWordWrap(false);
+    ui->coursTableView->setTextElideMode(Qt::ElideRight);
+    ui->coursTableView->setAccessibleName(tr("Liste des cours"));
+
+    ui->ajouterButton->setToolTip(tr("Ajouter le cours saisi."));
+    ui->modifierButton->setToolTip(tr("Enregistrer les modifications du cours sélectionné."));
+    ui->supprimerButton->setToolTip(tr("Supprimer le cours sélectionné."));
+    ui->viderButton->setToolTip(tr("Vider le formulaire de cours."));
+    ui->reinitialiserFiltresButton->setToolTip(tr("Effacer tous les filtres et rétablir le tri initial."));
+    ui->toutesSallesButton->setToolTip(tr("Afficher de nouveau toutes les salles."));
 
     connect(ui->ajouterButton, &QPushButton::clicked, this, &CoursPage::ajouterCours);
     connect(ui->modifierButton, &QPushButton::clicked, this, &CoursPage::modifierCours);
@@ -170,7 +213,7 @@ void CoursPage::actualiserSalles()
             tr("%1 — %2 place(s) — %3")
                 .arg(salle.nom())
                 .arg(salle.capacite())
-                .arg(salle.statut()),
+                .arg(statutSalleAffiche(salle.statut())),
             salle.idSalle());
         ui->salleRechercheComboBox->addItem(salle.nom(), salle.idSalle());
         if (firstAvailableIndex < 0 && salle.statut() == QStringLiteral("AVAILABLE")) {
@@ -213,7 +256,7 @@ void CoursPage::afficherSallesAdaptees()
     ui->salleComboBox->clear();
     for (const Salle &salle : salles) {
         ui->salleComboBox->addItem(
-            tr("%1 — %2 place(s) — AVAILABLE")
+            tr("%1 — %2 place(s) — Disponible")
                 .arg(salle.nom())
                 .arg(salle.capacite()),
             salle.idSalle());
@@ -271,7 +314,7 @@ void CoursPage::ajouterCours()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("Le cours a été ajouté avec succès."));
+    afficherInformation(tr("Cours ajouté avec succès."));
 }
 
 void CoursPage::modifierCours()
@@ -291,7 +334,7 @@ void CoursPage::modifierCours()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("Le cours a été modifié avec succès."));
+    afficherInformation(tr("Cours modifié avec succès."));
 }
 
 void CoursPage::supprimerCours()
@@ -324,7 +367,7 @@ void CoursPage::supprimerCours()
     actualiserTable();
     viderFormulaire();
     emit donneesModifiees();
-    afficherInformation(tr("Le cours a été supprimé avec succès."));
+    afficherInformation(tr("Cours supprimé avec succès."));
 }
 
 void CoursPage::genererPdf()
@@ -479,7 +522,7 @@ bool CoursPage::actualiserTable()
         m_model->insertRow(row);
         m_model->setItem(row, 0, displayItem(cours.idCours()));
         m_model->setItem(row, 1, displayItem(cours.titre()));
-        m_model->setItem(row, 2, displayItem(cours.niveau()));
+        m_model->setItem(row, 2, displayItem(niveauAffiche(cours.niveau())));
         m_model->setItem(row, 3, displayItem(cours.dateDebut().toString(QStringLiteral("dd/MM/yyyy"))));
         m_model->setItem(row, 4, displayItem(cours.dateFin().toString(QStringLiteral("dd/MM/yyyy"))));
         m_model->setItem(row, 5, displayItem(cours.heureDebut().toString(QStringLiteral("HH:mm"))));

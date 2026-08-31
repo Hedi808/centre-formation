@@ -40,36 +40,27 @@ StatisticsChartWidget::StatisticsChartWidget(const QString &title,
 {
     setObjectName(QStringLiteral("statisticsChartCard"));
     setFrameShape(QFrame::StyledPanel);
-    setStyleSheet(QStringLiteral(
-        "QFrame#statisticsChartCard { background: #ffffff; border: 1px solid #dbe3ee; "
-        "border-radius: 10px; }"));
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(14, 12, 14, 12);
     layout->setSpacing(8);
 
     auto *titleLabel = new QLabel(title, this);
-    QFont titleFont = titleLabel->font();
-    titleFont.setPointSize(11);
-    titleFont.setBold(true);
-    titleLabel->setFont(titleFont);
-    titleLabel->setStyleSheet(QStringLiteral("color: #0f172a; border: none;"));
+    titleLabel->setObjectName(QStringLiteral("chartTitle"));
+    titleLabel->setWordWrap(true);
     layout->addWidget(titleLabel);
 
     m_stack = new QStackedWidget(this);
-    m_stack->setStyleSheet(QStringLiteral("border: none; background: #ffffff;"));
-    m_stack->setMinimumHeight(265);
+    m_stack->setMinimumHeight(285);
 
     m_quickWidget = new QQuickWidget(m_stack);
     m_quickWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_quickWidget->setClearColor(QColor(QStringLiteral("#ffffff")));
 
     m_emptyLabel = new QLabel(tr("Aucune donnée disponible."), m_stack);
+    m_emptyLabel->setObjectName(QStringLiteral("chartEmptyLabel"));
     m_emptyLabel->setAlignment(Qt::AlignCenter);
     m_emptyLabel->setWordWrap(true);
-    m_emptyLabel->setStyleSheet(QStringLiteral(
-        "color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; "
-        "border-radius: 8px; padding: 18px;"));
 
     m_stack->addWidget(m_quickWidget);
     m_stack->addWidget(m_emptyLabel);
@@ -111,7 +102,6 @@ void StatisticsChartWidget::initializeGraph()
         m_categoryAxis = new QBarCategoryAxis(m_quickWidget);
         m_categoryAxis->setGridVisible(false);
         m_categoryAxis->setSubGridVisible(false);
-        m_categoryAxis->setTitleText(tr("Catégorie"));
 
         m_valueAxis = new QValueAxis(m_quickWidget);
         m_valueAxis->setRange(0.0, 1.0);
@@ -204,7 +194,8 @@ void StatisticsChartWidget::updateBarData(const QStringList &labels,
     const qreal tickInterval = std::max(1.0, std::ceil(axisMaximum / 5.0));
     m_valueAxis->setRange(0.0, axisMaximum);
     m_valueAxis->setTickInterval(tickInterval);
-    m_categoryAxis->setLabelsAngle(labels.size() > 5 ? -28.0 : 0.0);
+    m_categoryAxis->setLabelsAngle(labels.size() > 5 ? -35.0
+                                                     : labels.size() > 3 ? -24.0 : 0.0);
 }
 
 void StatisticsChartWidget::updatePieData(const QStringList &labels,

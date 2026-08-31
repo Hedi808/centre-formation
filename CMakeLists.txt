@@ -4,6 +4,7 @@ project(CentreFormation LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
@@ -26,6 +27,7 @@ qt_add_executable(CentreFormation
     mainwindow.cpp
     mainwindow.h
     mainwindow.ui
+    resources/resources.qrc
     database/databaseconnection.cpp
     database/databaseconnection.h
     entities/cours.cpp

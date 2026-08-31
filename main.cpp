@@ -3,9 +3,11 @@
 
 #include <QApplication>
 #include <QColor>
+#include <QFile>
 #include <QMessageBox>
 #include <QPalette>
 #include <QStyleFactory>
+#include <QDebug>
 
 #include <cstdlib>
 
@@ -43,26 +45,13 @@ void applyReadableLightTheme(QApplication &application)
                      QColor(QStringLiteral("#e2e8f0")));
     application.setPalette(palette);
 
-    application.setStyleSheet(QStringLiteral(
-        "QWidget { color: #0f172a; }"
-        "QMainWindow, QDialog, QMessageBox { background-color: #f8fafc; }"
-        "QLabel, QCheckBox, QRadioButton { color: #0f172a; }"
-        "QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, "
-        "QComboBox, QDateEdit, QTimeEdit { color: #0f172a; background-color: #ffffff; "
-        "selection-color: #0f172a; selection-background-color: #bfdbfe; }"
-        "QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled, "
-        "QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled, "
-        "QDateEdit:disabled, QTimeEdit:disabled { color: #64748b; "
-        "background-color: #e2e8f0; }"
-        "QComboBox QAbstractItemView, QAbstractItemView { color: #0f172a; "
-        "background-color: #ffffff; selection-color: #0f172a; "
-        "selection-background-color: #bfdbfe; }"
-        "QMenuBar, QMenu, QStatusBar { color: #0f172a; background-color: #f8fafc; }"
-        "QMenu::item:selected { color: #0f172a; background-color: #bfdbfe; }"
-        "QToolTip { color: #0f172a; background-color: #ffffff; "
-        "border: 1px solid #94a3b8; }"
-        "QCalendarWidget QWidget, QCalendarWidget QToolButton { color: #0f172a; "
-        "background-color: #ffffff; }"));
+    QFile styleFile(QStringLiteral(":/styles/app.qss"));
+    if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        application.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+    } else {
+        qWarning() << "Impossible de charger la feuille de style centralisée."
+                   << styleFile.errorString();
+    }
 }
 }
 

@@ -24,27 +24,18 @@ QFrame *createKpiCard(const QString &title,
 {
     auto *card = new QFrame(parent);
     card->setObjectName(QStringLiteral("kpiCard"));
-    card->setStyleSheet(QStringLiteral(
-        "QFrame#kpiCard { background: #ffffff; border: 1px solid #dbe3ee; "
-        "border-radius: 10px; }"));
     auto *layout = new QVBoxLayout(card);
     layout->setContentsMargins(16, 13, 16, 13);
     layout->setSpacing(3);
 
     auto *titleLabel = new QLabel(title, card);
-    titleLabel->setStyleSheet(QStringLiteral(
-        "color: #475569; border: none; font-weight: 600;"));
+    titleLabel->setObjectName(QStringLiteral("kpiTitle"));
 
     *valueLabel = new QLabel(QStringLiteral("—"), card);
-    QFont valueFont = (*valueLabel)->font();
-    valueFont.setPointSize(21);
-    valueFont.setBold(true);
-    (*valueLabel)->setFont(valueFont);
-    (*valueLabel)->setStyleSheet(QStringLiteral("color: #0f172a; border: none;"));
+    (*valueLabel)->setObjectName(QStringLiteral("kpiValue"));
 
     auto *descriptionLabel = new QLabel(description, card);
-    descriptionLabel->setStyleSheet(QStringLiteral(
-        "color: #64748b; border: none; font-size: 9pt;"));
+    descriptionLabel->setObjectName(QStringLiteral("kpiDescription"));
     descriptionLabel->setWordWrap(true);
 
     layout->addWidget(titleLabel);
@@ -130,10 +121,9 @@ StatisticsPage::StatisticsPage(QWidget *parent)
     auto *scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setStyleSheet(QStringLiteral("QScrollArea { background: #f8fafc; }"));
 
     auto *content = new QWidget(scrollArea);
-    content->setStyleSheet(QStringLiteral("background: #f8fafc;"));
+    content->setMinimumWidth(800);
     auto *contentLayout = new QVBoxLayout(content);
     contentLayout->setContentsMargins(22, 18, 22, 24);
     contentLayout->setSpacing(15);
@@ -141,23 +131,16 @@ StatisticsPage::StatisticsPage(QWidget *parent)
     auto *headerLayout = new QHBoxLayout;
     auto *headingLayout = new QVBoxLayout;
     auto *titleLabel = new QLabel(tr("Tableau de bord statistique"), content);
-    QFont titleFont = titleLabel->font();
-    titleFont.setPointSize(18);
-    titleFont.setBold(true);
-    titleLabel->setFont(titleFont);
-    titleLabel->setStyleSheet(QStringLiteral("color: #0f172a;"));
+    titleLabel->setObjectName(QStringLiteral("pageTitle"));
     auto *subtitleLabel = new QLabel(
         tr("Indicateurs calculés à partir des données Oracle en temps réel."), content);
-    subtitleLabel->setStyleSheet(QStringLiteral("color: #64748b;"));
+    subtitleLabel->setObjectName(QStringLiteral("pageSubtitle"));
     headingLayout->addWidget(titleLabel);
     headingLayout->addWidget(subtitleLabel);
 
     auto *refreshButton = new QPushButton(tr("Actualiser"), content);
-    refreshButton->setMinimumHeight(36);
-    refreshButton->setStyleSheet(QStringLiteral(
-        "QPushButton { color: #ffffff; background: #2563eb; border: none; "
-        "border-radius: 6px; padding: 7px 18px; font-weight: 600; }"
-        "QPushButton:hover { background: #1d4ed8; }"));
+    refreshButton->setObjectName(QStringLiteral("refreshButton"));
+    refreshButton->setToolTip(tr("Recharger tous les indicateurs depuis Oracle."));
     connect(refreshButton, &QPushButton::clicked, this, &StatisticsPage::actualiser);
 
     headerLayout->addLayout(headingLayout, 1);
@@ -227,8 +210,8 @@ StatisticsPage::StatisticsPage(QWidget *parent)
     contentLayout->addLayout(chartsLayout);
 
     m_updatedLabel = new QLabel(content);
+    m_updatedLabel->setObjectName(QStringLiteral("updatedLabel"));
     m_updatedLabel->setAlignment(Qt::AlignRight);
-    m_updatedLabel->setStyleSheet(QStringLiteral("color: #64748b; font-size: 9pt;"));
     contentLayout->addWidget(m_updatedLabel);
 
     scrollArea->setWidget(content);

@@ -4,27 +4,9 @@
  <widget class="QWidget" name="CoursPage">
   <property name="minimumSize">
    <size>
-    <width>1100</width>
-    <height>700</height>
+    <width>900</width>
+    <height>580</height>
    </size>
-  </property>
-  <property name="styleSheet">
-   <string notr="true">QWidget#CoursPage { background: #f8fafc; color: #0f172a; }
-QLabel { color: #0f172a; background: transparent; }
-QGroupBox { color: #0f172a; background: white; border: 1px solid #dbe3ec; border-radius: 8px; margin-top: 12px; padding-top: 10px; font-weight: 600; }
-QGroupBox::title { color: #0f172a; subcontrol-origin: margin; left: 12px; padding: 0 4px; }
-QLineEdit, QTextEdit, QSpinBox, QComboBox, QDateEdit, QTimeEdit { color: #0f172a; background: white; selection-color: #0f172a; selection-background-color: #bfdbfe; min-height: 30px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 7px; }
-QComboBox QAbstractItemView { color: #0f172a; background: white; selection-color: #0f172a; selection-background-color: #bfdbfe; }
-QCalendarWidget QWidget { color: #0f172a; background: white; }
-QPushButton { color: #0f172a; min-height: 34px; padding: 0 14px; border-radius: 5px; background: #e2e8f0; }
-QPushButton#ajouterButton { color: white; background: #2563eb; }
-QPushButton#modifierButton { color: white; background: #0f766e; }
-QPushButton#supprimerButton { color: white; background: #b91c1c; }
-QPushButton#pdfButton { color: white; background: #7c3aed; }
-QPushButton:disabled { color: #94a3b8; background: #e2e8f0; }
-QTableView { color: #0f172a; background: white; alternate-background-color: #f1f5f9; border: 1px solid #dbe3ec; gridline-color: #e2e8f0; selection-background-color: #bfdbfe; selection-color: #0f172a; }
-QHeaderView::section { color: #0f172a; background: #e2e8f0; padding: 7px; border: 0; border-right: 1px solid #cbd5e1; font-weight: 600; }
-QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <property name="leftMargin">
@@ -57,9 +39,6 @@ QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
    </item>
    <item>
     <widget class="QLabel" name="subtitleLabel">
-     <property name="styleSheet">
-      <string notr="true">color: #64748b;</string>
-     </property>
      <property name="text">
       <string>Créez un cours ou sélectionnez une ligne pour la modifier ou la supprimer.</string>
      </property>
@@ -68,7 +47,7 @@ QTableCornerButton::section { background: #e2e8f0; border: 0; }</string>
    <item>
     <widget class="QGroupBox" name="formGroupBox">
      <property name="title">
-      <string>Informations du cours</string>
+      <string>Informations, planning et affectation du cours</string>
      </property>
      <layout class="QGridLayout" name="formLayout">
       <property name="horizontalSpacing">
