@@ -263,6 +263,7 @@ void CoursPage::ajouterCours()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("Le cours a été ajouté avec succès."));
 }
 
@@ -282,6 +283,7 @@ void CoursPage::modifierCours()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("Le cours a été modifié avec succès."));
 }
 
@@ -314,6 +316,7 @@ void CoursPage::supprimerCours()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("Le cours a été supprimé avec succès."));
 }
 

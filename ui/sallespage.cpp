@@ -134,6 +134,7 @@ void SallesPage::ajouterSalle()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("La salle a été ajoutée avec succès."));
 }
 
@@ -160,6 +161,7 @@ void SallesPage::modifierSalle()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("La salle a été modifiée avec succès."));
 }
 
@@ -192,6 +194,7 @@ void SallesPage::supprimerSalle()
 
     actualiserTable();
     viderFormulaire();
+    emit donneesModifiees();
     afficherInformation(tr("La salle a été supprimée avec succès."));
 }
 

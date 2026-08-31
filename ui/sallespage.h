@@ -18,6 +18,9 @@ public:
     explicit SallesPage(QWidget *parent = nullptr);
     ~SallesPage() override;
 
+signals:
+    void donneesModifiees();
+
 private slots:
     void ajouterSalle();
     void modifierSalle();

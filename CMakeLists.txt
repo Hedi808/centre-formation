@@ -7,8 +7,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
+    Gui
     Widgets
     Sql
+    Qml
+    Quick
+    QuickWidgets
+    Graphs
 )
 
 qt_standard_project_setup()
@@ -27,12 +32,18 @@ qt_add_executable(CentreFormation
     entities/cours.h
     entities/salle.cpp
     entities/salle.h
+    services/statisticsservice.cpp
+    services/statisticsservice.h
     ui/courspage.cpp
     ui/courspage.h
     ui/courspage.ui
     ui/sallespage.cpp
     ui/sallespage.h
     ui/sallespage.ui
+    ui/statisticschartwidget.cpp
+    ui/statisticschartwidget.h
+    ui/statisticspage.cpp
+    ui/statisticspage.h
 )
 
 target_include_directories(CentreFormation
@@ -43,8 +54,13 @@ target_include_directories(CentreFormation
 target_link_libraries(CentreFormation
     PRIVATE
         Qt6::Core
+        Qt6::Gui
         Qt6::Widgets
         Qt6::Sql
+        Qt6::Qml
+        Qt6::Quick
+        Qt6::QuickWidgets
+        Qt6::Graphs
 )
 
 install(TARGETS CentreFormation

@@ -20,6 +20,9 @@ public:
     explicit CoursPage(QWidget *parent = nullptr);
     ~CoursPage() override;
 
+signals:
+    void donneesModifiees();
+
 public slots:
     void actualiserSalles();
 
